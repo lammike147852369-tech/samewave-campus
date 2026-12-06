@@ -1,0 +1,53 @@
+# 同频 Campus web server. Caddy gets and renews the Let's Encrypt certificate by itself.
+# setup.sh copies this to /etc/caddy/Caddyfile, replacing __DOMAIN__ with your site address and
+# __REDIRECT_HOSTS__ with the names that redirect to it (for example www.your-domain). Caddy gets a certificate for every name, so the redirects work over HTTPS.
+{
+	servers {
+		# If your firewall opens TCP 443 only, so do not offer HTTP/3 (UDP).
+		protocols h1 h2
+	}
+}
+
+__DOMAIN__ {
+	encode zstd gzip
+
+	# Square picture uploads may be 8 MiB (8,388,608 bytes), more than Caddy's "8MB" (8,000,000);
+	# that one path gets 9MB, everything else keeps 8MB. The app checks its own tighter limits.
+	@picture_upload path /api/v1/square/pictures
+	request_body @picture_upload {
+		max_size 9MB
+	}
+	@other_requests not path /api/v1/square/pictures
+	request_body @other_requests {
+		max_size 8MB
+	}
+
+	# Hashed Next.js files never change, so browsers may keep them for a year.
+	handle /_next/static/* {
+		root * /srv/samewave/current/frontend/out
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Admin styles and scripts collected by Django's collectstatic.
+	handle_path /static/* {
+		root * /srv/samewave/shared/runtime/django-static
+		file_server
+	}
+
+	# Everything else, including the student page, the API and /admin/, goes to Django.
+	handle {
+		reverse_proxy unix//run/samewave/gunicorn.sock
+	}
+
+	# Shown while the app is stopped or restarting, instead of a bare error.
+	handle_errors {
+		@down expression {err.status_code} in [502, 503, 504]
+		respond @down "同频 Campus 正在更新，请稍后再试。SameWave Campus is updating, please try again shortly." 503
+	}
+}
+
+# Old and alternative names: permanent redirect to the main address, keeping the path and query.
+__REDIRECT_HOSTS__ {
+	redir https://__DOMAIN__{uri} 308
+}

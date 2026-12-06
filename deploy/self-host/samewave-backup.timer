@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the SameWave Campus backup every day at 03:30 Malaysia time
+
+[Timer]
+# The server clock is UTC; 19:30 UTC is 03:30 in Malaysia (UTC+8).
+OnCalendar=*-*-* 19:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,54 @@
+CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS users (
+ id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, campus TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'active', created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS profiles (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ data TEXT NOT NULL, visibility TEXT NOT NULL DEFAULT 'draft', version INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS private_profiles (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ student_hash TEXT UNIQUE, encrypted TEXT NOT NULL, key_version INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS email_codes (
+ email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires INTEGER NOT NULL,
+ attempts INTEGER NOT NULL DEFAULT 0, consumed INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS sessions (
+ token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ csrf TEXT NOT NULL, created_at INTEGER NOT NULL, expires INTEGER NOT NULL, verified_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rate_limits (
+ bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS verifications (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ status TEXT NOT NULL, expires INTEGER, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media (
+ id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL, status TEXT NOT NULL, expires INTEGER NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS media_owner ON media(owner_id, status);
+CREATE TABLE IF NOT EXISTS blocks (
+ blocker TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ blocked TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ PRIMARY KEY(blocker, blocked), CHECK(blocker <> blocked)
+);
+CREATE TABLE IF NOT EXISTS reports (
+ id TEXT PRIMARY KEY, reporter TEXT REFERENCES users(id) ON DELETE SET NULL,
+ target TEXT REFERENCES users(id) ON DELETE SET NULL, category TEXT NOT NULL,
+ details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit_logs (
+ id TEXT PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS deletion_jobs (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE, receipt_hash TEXT NOT NULL UNIQUE,
+ status TEXT NOT NULL, requested_at INTEGER NOT NULL, completed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS profiles_visible ON profiles(visibility, user_id);
+CREATE INDEX IF NOT EXISTS blocks_reverse ON blocks(blocked, blocker);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
+INSERT INTO schema_migrations(version) VALUES(1) ON CONFLICT(version) DO NOTHING;

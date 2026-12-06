@@ -1,0 +1,3 @@
+# Extra packages for a production server; install after requirements.lock.
+# Not needed for local development, so the local environment check is unchanged.
+gunicorn>=23,<24

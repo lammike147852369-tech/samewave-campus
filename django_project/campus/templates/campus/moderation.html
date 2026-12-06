@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<style>
+.mod h2{margin:28px 0 10px}.mod table{width:100%;border-collapse:collapse}.mod th,.mod td{padding:8px 10px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
+.mod form{display:inline}.mod button{margin:2px 4px 2px 0;padding:6px 12px;border-radius:6px;border:1px solid #245c49;background:#245c49;color:#fff;cursor:pointer}
+.mod button.warn{background:#fff;color:#a33;border-color:#a33}.mod img{max-width:220px;max-height:220px;border-radius:8px;display:block}
+.mod .note{background:#f4f6ee;padding:10px 14px;border-radius:8px;margin:10px 0}.mod .empty{color:#777}
+.mod .reported-picture{display:inline-block;margin:8px 8px 0 0}.mod .reported-picture img{max-width:160px;max-height:160px}
+</style>
+<div class="mod">
+  <p class="note">仅站点负责人可见。这里显示的邮箱和学生 ID 仅用于审核，每次查看和操作都会写入审计记录。<br>Owner only. Email and student ID are shown only for review; every view and decision is logged.</p>
+  {% if not policy_configured %}<p class="note">尚未配置 VERIFICATION_POLICY，无法批准学生资格。 VERIFICATION_POLICY is not set, so student status cannot be approved yet.</p>{% endif %}
+
+  <h2>在校核验 Student verification（{{ verifications|length }}）</h2>
+  {% if verifications %}<table><tr><th>昵称 Nickname</th><th>年龄 Age</th><th>邮箱 Email</th><th>学生 ID Student ID</th><th>操作 Action</th></tr>
+  {% for v in verifications %}<tr><td>{{ v.nickname }}</td><td>{{ v.age|default:"—" }}</td><td>{{ v.email }}</td><td>{{ v.student_id }}</td><td>
+    <form method="post" action="{% url 'campus-moderation-decide' %}">{% csrf_token %}<input type="hidden" name="target" value="{{ v.user_id }}">
+      <button name="action" value="approve-user">通过 Approve</button><button class="warn" name="action" value="reject-user">拒绝 Reject</button></form>
+  </td></tr>{% endfor %}</table>{% else %}<p class="empty">没有待审核的申请。 Nothing waiting.</p>{% endif %}
+
+  <h2>照片 Photos（{{ photos|length }}）</h2>
+  {% if photos %}<table><tr><th>照片 Photo</th><th>类型 Kind</th><th>上传者 Owner</th><th>操作 Action</th></tr>
+  {% for p in photos %}<tr><td><img src="{% url 'campus-moderation-photo' p.id %}" alt="待审核照片"></td><td>{% if p.kind == 'avatar' %}头像 Avatar{% else %}生活照 Photo{% endif %}</td><td>{{ p.owner.nickname }}</td><td>
+    <form method="post" action="{% url 'campus-moderation-decide' %}">{% csrf_token %}<input type="hidden" name="target" value="{{ p.id }}">
+      <button name="action" value="approve-photo">通过 Approve</button><button class="warn" name="action" value="reject-photo">拒绝 Reject</button></form>
+  </td></tr>{% endfor %}</table>{% else %}<p class="empty">没有待审核的照片。 Nothing waiting.</p>{% endif %}
+
+  <h2>举报 Reports（{{ reports|length }}）</h2>
+  {% if reports %}<table><tr><th>被举报 Reported</th><th>举报人 Reporter</th><th>原因 Reason</th><th>说明 Details</th><th>操作 Action</th></tr>
+  {% for r in reports %}<tr><td>{{ r.target.nickname }}</td><td>{{ r.reporter.nickname }}</td><td>{{ r.category }}</td><td>{{ r.details }}{% if r.post %}<br><strong>广场帖子 Square post #{{ r.post.id }}{% if r.post.removed %}（已删除 removed）{% endif %}：</strong>{{ r.post.body }}{% endif %}{% if r.message %}<br><strong>聊天室消息 Live-room message #{{ r.message.id }}：</strong>{{ r.message.body }}{% endif %}
+      {% for pid in r.pictures %}<div class="reported-picture"><a href="{% url 'campus-moderation-picture' pid %}?size=full" target="_blank" rel="noopener"><img src="{% url 'campus-moderation-picture' pid %}" alt="被举报的图片 Reported picture"></a>
+        <form method="post" action="{% url 'campus-moderation-decide' %}" onsubmit="return confirm('确认删除这张图片？ Delete this picture?')">{% csrf_token %}<input type="hidden" name="target" value="{{ pid }}"><button class="warn" name="action" value="delete-picture">删除图片 Delete picture</button></form></div>{% endfor %}</td><td>
+    <form method="post" action="{% url 'campus-moderation-decide' %}">{% csrf_token %}<input type="hidden" name="target" value="{{ r.id }}">
+      <button name="action" value="resolve-report">标记已处理 Resolve</button></form>
+    {% if r.post and not r.post.removed %}<form method="post" action="{% url 'campus-moderation-decide' %}">{% csrf_token %}<input type="hidden" name="target" value="{{ r.post.id }}">
+      <button class="warn" name="action" value="remove-post">删除帖子 Remove post</button></form>{% endif %}
+    {% if r.message %}<form method="post" action="{% url 'campus-moderation-decide' %}">{% csrf_token %}<input type="hidden" name="target" value="{{ r.message.id }}">
+      <button class="warn" name="action" value="remove-room-message">删除消息 Remove message</button></form>{% endif %}
+    {% if r.target.id %}<form method="post" action="{% url 'campus-moderation-decide' %}" onsubmit="return confirm('确认封禁该账号？ Ban this account?')">{% csrf_token %}<input type="hidden" name="target" value="{{ r.target.id }}">
+      <button class="warn" name="action" value="ban-user">封禁账号 Ban</button></form>{% endif %}
+  </td></tr>{% endfor %}</table>{% else %}<p class="empty">没有待处理的举报。 Nothing waiting.</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+[Unit]
+Description=SameWave Campus web app (gunicorn)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=samewave
+Group=samewave
+UMask=0027
+EnvironmentFile=/etc/samewave/samewave.env
+WorkingDirectory=/srv/samewave/current
+RuntimeDirectory=samewave
+RuntimeDirectoryMode=0750
+# Two workers fit the 1 GiB VM. The socket is group-writable so Caddy (in group samewave) can use it.
+# The access log records the path only (%(U)s), never query strings.
+ExecStart=/srv/samewave/venv/bin/gunicorn --chdir django_project campus_backend.wsgi:application \
+    --bind unix:/run/samewave/gunicorn.sock --umask 007 \
+    --workers 2 --timeout 30 --graceful-timeout 20 --max-requests 1000 --max-requests-jitter 100 \
+    --access-logfile - --access-logformat "%%(t)s \"%%(m)s %%(U)s\" %%(s)s %%(b)s %%(L)s" --error-logfile -
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/samewave/shared/runtime
+
+[Install]
+WantedBy=multi-user.target

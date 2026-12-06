@@ -1,0 +1,11 @@
+asgiref==3.13.0
+cffi==2.1.1
+cryptography==50.0.2
+Django==5.2.19
+django-simpleui==2026.1.13
+pillow==13.0.0
+psycopg==3.3.8
+psycopg-binary==3.3.8
+pycparser==3.12
+sqlparse==0.6.1
+typing_extensions==4.16.0

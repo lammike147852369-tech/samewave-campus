@@ -1,0 +1,3 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>同频 Campus Django 后端</title></head>
+<body><main><h1>同频 Campus</h1><h2>Django 后端已连接 React 前端</h2><p>项目 campus_backend 和应用 campus 已创建。</p><p>P0 业务服务已通过 Django 接入；首页使用 React、TypeScript 与 Next.js。学生业务沿用独立服务层和数据库，尚未迁入 Django ORM。管理后台账号与学生账号独立。当前为本机开发版，真实邮件、学校核验政策、PostgreSQL 和生产部署仍需验收。</p><p><a href="{% url 'campus:index' %}">打开学生端</a> · <a href="{% url 'campus:health' %}">查看健康检查</a></p></main></body></html>

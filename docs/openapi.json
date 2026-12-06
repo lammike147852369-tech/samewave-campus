@@ -1,0 +1,3561 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "同频 Campus P0 API",
+    "version": "0.3.0",
+    "description": "Django 集成学生接口；旧 P0 独立适配器保留供回滚。学生业务与 Django 管理员账号独立。所有 Django 写入必须同源且携带 X-CSRFToken；登录后的写入另需 X-Campus-CSRF。先 GET /config 获取 django_csrf；会话业务令牌由登录或 GET /me 返回 csrf。 当前 POST /me/user-information 将本人资料写入用户信息表；PATCH 修改，GET 读取；身份来自已登录学生会话，禁止客户端指定用户编号、邮箱、校园或照片归属。"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/auth/email-code": {
+      "post": {
+        "summary": "请求邮箱验证码",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          }
+        ]
+      }
+    },
+    "/auth/verify": {
+      "post": {
+        "summary": "验证邮箱控制权并创建会话",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "code"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          }
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "撤销当前会话",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/config": {
+      "get": {
+        "summary": "读取环境能力；allowed_email_domains 为可注册的学校邮箱域名列表，空列表表示未配置域名规则",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "description": "返回开发模式、邮件模式、年龄与核验配置。Django 额外返回 django_csrf、backend=django、frontend=react-nextjs；不返回验证码、密钥或数据库配置。"
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "读取本人公开和私密资料",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        }
+      },
+      "delete": {
+        "summary": "请求注销并撤销全部会话",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/me/profile": {
+      "patch": {
+        "summary": "按版本保存资料",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "profile": {
+                    "type": "object",
+                    "properties": {
+                      "nickname": {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      "age": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 120
+                      },
+                      "country": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "zodiac": {
+                        "type": "string",
+                        "maxLength": 10
+                      },
+                      "bio": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "interests": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 30
+                        }
+                      },
+                      "country_visible": {
+                        "type": "boolean"
+                      },
+                      "zodiac_visible": {
+                        "type": "boolean"
+                      },
+                      "major": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "year": {
+                        "type": "string",
+                        "maxLength": 20
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "private": {
+                    "type": "object",
+                    "properties": {
+                      "student_id": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "whatsapp": {
+                        "type": "string"
+                      },
+                      "instagram": {
+                        "type": "string",
+                        "maxLength": 31
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "兼容旧客户端；与新用户信息接口使用同一事务和版本保护。新前端使用 /me/user-information。"
+      }
+    },
+    "/me/verification": {
+      "post": {
+        "summary": "提交在校核验申请",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/me/profile/publish": {
+      "post": {
+        "summary": "发布符合规则的资料",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/me/profile/pause": {
+      "post": {
+        "summary": "暂停公开展示",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/me/deletion-status": {
+      "get": {
+        "summary": "凭不透明注销凭证查询进度",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/profiles": {
+      "get": {
+        "summary": "读取同校园可见资料",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/profiles/{id}": {
+      "get": {
+        "summary": "读取指定可见公开资料",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/media/upload-intents": {
+      "post": {
+        "summary": "预留上传名额",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "avatar",
+                      "photo"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/media/{id}/complete": {
+      "post": {
+        "summary": "提交照片二进制并处理",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "JPEG PNG WebP 原始字节，最大 2 MB；服务端核实真实格式"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/media/{id}": {
+      "get": {
+        "summary": "逐次鉴权读取照片",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "私有衍生图，不缓存，每次鉴权",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "summary": "删除本人照片",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/blocks": {
+      "post": {
+        "summary": "双向阻断后续资料访问",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports": {
+      "post": {
+        "summary": "提交举报",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id",
+                  "category"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "harassment",
+                      "fake_identity",
+                      "inappropriate_content",
+                      "other"
+                    ]
+                  },
+                  "details": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/": {
+      "get": {
+        "summary": "Django 进程存活检查，不验证数据库或邮件可用性",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "status=ok; service=campus-django; scope=p0-integration"
+          }
+        }
+      }
+    },
+    "/me/user-information": {
+      "get": {
+        "summary": "读取本人用户信息",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "尚无本人用户信息记录，或资源不可见"
+          },
+          "409": {
+            "description": "重复新增、版本冲突或学号冲突；不会部分写入"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "依赖暂不可用，写入未成功"
+          },
+          "405": {
+            "description": "方法不支持"
+          }
+        }
+      },
+      "post": {
+        "summary": "首次新增本人用户信息",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "尚无本人用户信息记录，或资源不可见"
+          },
+          "409": {
+            "description": "重复新增、版本冲突或学号冲突；不会部分写入"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "依赖暂不可用，写入未成功"
+          },
+          "201": {
+            "description": "创建成功，返回本人资料、version、user_information_exists=true 和 request_id；Location=/api/v1/me/user-information"
+          },
+          "405": {
+            "description": "方法不支持"
+          },
+          "413": {
+            "description": "请求内容过大"
+          },
+          "415": {
+            "description": "需要 JSON 内容类型"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version",
+                  "profile",
+                  "private"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "profile": {
+                    "type": "object",
+                    "properties": {
+                      "nickname": {
+                        "type": "string",
+                        "maxLength": 30,
+                        "minLength": 1
+                      },
+                      "age": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 120
+                      },
+                      "country": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "zodiac": {
+                        "type": "string",
+                        "maxLength": 10
+                      },
+                      "bio": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "interests": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 30
+                        }
+                      },
+                      "country_visible": {
+                        "type": "boolean"
+                      },
+                      "zodiac_visible": {
+                        "type": "boolean"
+                      },
+                      "major": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "year": {
+                        "type": "string",
+                        "maxLength": 20
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "nickname",
+                      "age"
+                    ]
+                  },
+                  "private": {
+                    "type": "object",
+                    "properties": {
+                      "student_id": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "minLength": 1
+                      },
+                      "whatsapp": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "instagram": {
+                        "type": "string",
+                        "maxLength": 31,
+                        "minLength": 1
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "student_id",
+                      "whatsapp",
+                      "instagram"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "JSON 为 {version, profile, private}，首次新增要求昵称、年龄、学生 ID、WhatsApp 和 Instagram；版本必须等于 GET /me 返回值。id、email、campus、头像与照片引用由服务器确定，不接受任意用户编号。修改允许按字段局部提交。"
+      },
+      "patch": {
+        "summary": "修改本人用户信息",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "尚无本人用户信息记录，或资源不可见"
+          },
+          "409": {
+            "description": "重复新增、版本冲突或学号冲突；不会部分写入"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "依赖暂不可用，写入未成功"
+          },
+          "405": {
+            "description": "方法不支持"
+          },
+          "413": {
+            "description": "请求内容过大"
+          },
+          "415": {
+            "description": "需要 JSON 内容类型"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "profile": {
+                    "type": "object",
+                    "properties": {
+                      "nickname": {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      "age": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 120
+                      },
+                      "country": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "zodiac": {
+                        "type": "string",
+                        "maxLength": 10
+                      },
+                      "bio": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "interests": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 30
+                        }
+                      },
+                      "country_visible": {
+                        "type": "boolean"
+                      },
+                      "zodiac_visible": {
+                        "type": "boolean"
+                      },
+                      "major": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "year": {
+                        "type": "string",
+                        "maxLength": 20
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "private": {
+                    "type": "object",
+                    "properties": {
+                      "student_id": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "whatsapp": {
+                        "type": "string"
+                      },
+                      "instagram": {
+                        "type": "string",
+                        "maxLength": 31
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "JSON 为 {version, profile, private}，首次新增要求昵称、年龄、学生 ID、WhatsApp 和 Instagram；版本必须等于 GET /me 返回值。id、email、campus、头像与照片引用由服务器确定，不接受任意用户编号。修改允许按字段局部提交。"
+      }
+    },
+    "/matches/suggestions": {
+      "get": {
+        "summary": "按共同兴趣排序的推荐（规则排序，非 AI；返回 shared_interests、rare_shared_interests、liked；不含联系方式；国家与星座不参与排序）",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        }
+      }
+    },
+    "/matches": {
+      "get": {
+        "summary": "互相喜欢的同学列表；仅含公开资料与 shared_interests，不共享联系方式",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        }
+      }
+    },
+    "/likes": {
+      "post": {
+        "summary": "向可见的已发布资料表示喜欢；返回 liked 与 matched。对方喜欢回来之前不会告知对方",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/likes/{id}": {
+      "delete": {
+        "summary": "取消自己发出的喜欢",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "目标用户编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/chats": {
+      "get": {
+        "summary": "对话列表：仅互相喜欢且互相可见的同学；含最后一条消息与未读数，不含联系方式",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        }
+      }
+    },
+    "/chats/{id}": {
+      "get": {
+        "summary": "读取与某位匹配同学的消息（最新 50 条，或 after 之后的消息）并标记已读；peer_contacts 仅含对方主动共享的联系方式",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "对方用户编号"
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "只返回编号大于此值的消息"
+          }
+        ]
+      }
+    },
+    "/chats/{id}/messages": {
+      "post": {
+        "summary": "发送消息 {body}（1–1000 字），或用 {event_id} 邀请对方参加双方都可见的活动；每分钟最多 30 条；正文加密保存",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "对方用户编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chats/{id}/contact": {
+      "post": {
+        "summary": "选择是否向对方显示自己的 WhatsApp 或 Instagram：{channel, share}",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "对方用户编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/posts": {
+      "get": {
+        "summary": "广场动态，新的在前，每页 20 条；仅已核验同学可读，隐藏被拉黑、暂停或失去资格者的内容",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "只返回编号小于此值的帖子"
+          }
+        ]
+      },
+      "post": {
+        "summary": "发布动态：{body 1–500 字, tags 最多 3 个}；需已发布资料，每小时最多 10 条；可附带 pictures（最多 4 个已上传图片编号），有图片时正文可为空",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/posts/{id}": {
+      "delete": {
+        "summary": "删除自己的帖子",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "帖子或评论编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/square/posts/{id}/like": {
+      "post": {
+        "summary": "点赞或取消：{like: boolean}；返回 liked 与 likes",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "帖子或评论编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/posts/{id}/comments": {
+      "get": {
+        "summary": "读取帖子的评论",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "帖子或评论编号"
+          }
+        ]
+      },
+      "post": {
+        "summary": "发表评论：{body 1–300 字}",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "帖子或评论编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/comments/{id}": {
+      "delete": {
+        "summary": "删除自己的评论",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "帖子或评论编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/square/posts/{id}/report": {
+      "post": {
+        "summary": "举报帖子：{category, details}；进入负责人的审核队列并关联该帖子",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "帖子或评论编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/room": {
+      "get": {
+        "summary": "聊天室最近 50 条消息，或 after 之后的新消息",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "只返回编号大于此值的消息"
+          }
+        ]
+      },
+      "post": {
+        "summary": "在聊天室发言：{body 1–300 字}；每分钟最多 20 条；可附带 picture（1 个已上传图片编号），有图片时正文可为空；消息 30 天后连同图片删除",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "summary": "即将开始的活动，按开始时间排序；每项含 tags、shared_tags（与本人兴趣相同的标签）和 matches_going（参加该活动的互相喜欢对象）",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        }
+      },
+      "post": {
+        "summary": "发起活动：{title, kind, place, description?, starts_at(Unix 秒), capacity 2–50, tags? 最多 3 个}；需已发布资料，每天最多 5 个",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events/{id}": {
+      "get": {
+        "summary": "活动详情与可见的成员列表",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "活动编号"
+          }
+        ]
+      },
+      "delete": {
+        "summary": "发起人取消活动",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "活动编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/events/{id}/join": {
+      "post": {
+        "summary": "加入或退出：{join: boolean}；满员或已开始时返回 409",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "活动编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events/{id}/messages": {
+      "get": {
+        "summary": "活动群聊（仅成员）；after 之后的新消息",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "活动编号"
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "在活动群聊发言（仅成员）：{body 1–300 字}",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "活动编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/room/{id}/report": {
+      "post": {
+        "summary": "举报聊天室消息：{category, details}；进入负责人的审核队列并关联该消息（含图片）",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "聊天室消息编号"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/pictures": {
+      "post": {
+        "summary": "上传一张广场图片（请求体为图片原始字节，最多 8 MiB）：只接受真实的 JPEG、PNG、WebP；去除全部元数据（含 GPS），生成约 1600 像素大图和 400 像素缩略图；返回 {picture: {id, width, height}}，1 小时内未用于帖子或消息即删除；每人每小时 20 张、每天 60 张",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          },
+          "413": {
+            "description": "图片超过 8 MiB"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/pictures/{id}": {
+      "get": {
+        "summary": "读取广场图片（image/jpeg，Cache-Control: private, max-age=3600）：仅限已核验且能看到该帖子或消息的同学，沿用广场的隐藏规则；未使用的上传只有上传者可见",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "图片字节（image/jpeg）",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "图片编号（UUID）"
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thumb",
+                "full"
+              ],
+              "default": "thumb"
+            },
+            "description": "thumb 为 400 像素缩略图，full 为约 1600 像素大图"
+          }
+        ]
+      }
+    },
+    "/nearby": {
+      "get": {
+        "summary": "附近状态与列表：仅在本人已开启时返回同样开启且可见的同学；distance 为 within_500m / within_1km / within_2km 三档（2 公里外不返回），不含坐标、网格或距离；最多 50 人",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        }
+      }
+    },
+    "/nearby/presence": {
+      "post": {
+        "summary": "开启或更新附近：{lat, lng, accuracy?}；位置先按本次开启时随机抽取的偏移（每轴 0–199 米）移动，再只保存约 200 米的网格；30 分钟未更新即不再显示；每人最多每 5 分钟更新一次（否则 429）；校园范围外不保存并返回 outside_campus",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "properties": {
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "关闭附近并删除已保存的位置",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "campus_session"
+      }
+    }
+  }
+}

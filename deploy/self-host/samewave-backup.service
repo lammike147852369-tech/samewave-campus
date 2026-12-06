@@ -1,0 +1,11 @@
+[Unit]
+Description=SameWave Campus daily backup to Azure Blob
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/samewave/backup.env
+ExecStart=/usr/local/sbin/samewave-backup backup
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,5 @@
+cryptography>=46,<51
+Pillow>=12.0,<14
+psycopg[binary]>=3.2,<4
+Django>=5.2,<5.3
+django-simpleui==2026.1.13

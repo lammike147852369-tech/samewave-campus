@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the SameWave Campus cleanup every hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

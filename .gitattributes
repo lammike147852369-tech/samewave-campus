@@ -1,0 +1,2 @@
+# Markdown permits two trailing spaces for an intentional line break.
+*.md whitespace=-blank-at-eol

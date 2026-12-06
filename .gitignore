@@ -1,0 +1,58 @@
+# --- Secrets and environment files (never commit) ---
+.env
+.env.*
+!.env.example
+*.env
+!deploy/**/*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# --- Runtime data: databases, uploads, keys, mailboxes, backups ---
+.runtime/
+media/
+uploads/
+*.sqlite3
+*.sqlite3-journal
+*.db
+*.dump
+*.sql.gz
+*.bak
+backups/
+*.bundle
+
+# --- Logs ---
+*.log
+logs/
+deploy/logs/
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Node / build output ---
+node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+dist-build/
+
+# --- Local hosting / operator files for an official deployment (keep private) ---
+.openai/
+SERVER.md
+HANDOVER.md
+deploy/azure/
+deploy/private/
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/
