@@ -56,8 +56,8 @@ Prerequisites: **Python 3.12**, **Node.js 20.9+** and **pnpm** (`corepack enable
 
 1. **Clone the repo**
    ```sh
-   git clone https://github.com/<your-account>/campus-samewave.git
-   cd campus-samewave
+   git clone https://github.com/lammike147852369-tech/samewave-campus.git
+   cd samewave-campus
    ```
 2. **Create a Python environment and install dependencies**
    ```sh
