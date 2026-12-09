@@ -331,3 +331,8 @@ PRODUCT.md 是产品范围依据，AGENTS.md 是后续开发约束。
 
 动态最多 4 张、聊天室消息 1 张图片，可从手机相册或相机选择，发出后立即显示。服务器检查真实格式（JPEG、PNG、WebP），最多 8 MB，去除全部元数据（含 GPS），重新编码为约 1600 像素大图和 400 像素缩略图，经可替换的存储接口保存并纳入每日备份；只提供给已核验且能看到该内容的同学。图片随帖子、注销账号、30 天后的聊天室消息删除，负责人可在 /admin/moderation/ 删除被举报的图片。每人每小时 20 张、每天 60 张。接口：`POST /api/v1/square/pictures`、`GET /api/v1/square/pictures/{id}?size=thumb|full`、`POST /api/v1/square/room/{id}/report`。部署时确保反向代理对图片上传路径允许 9MB 请求（见 deploy/self-host/Caddyfile）。
 
+## 广场视频（2026-12-09）
+
+动态可以附带一个视频（与图片二选一），最长 60 秒、最大 50 MB，发布后立即显示。浏览器把视频分成每段最多 4 MB 上传（POST /api/v1/square/videos → …/chunk?offset= → …/complete），网络中断后从服务器已确认的位置继续。服务器用 ffprobe 检查真实格式（MP4、MOV、3GP、WebM、Matroska）、时长和分辨率（不超过 4K），然后排队；后台视频服务（manage.py campus_video_worker）逐个用 ffmpeg 转为 H.264/AAC MP4（长边最多 1280 像素、每秒最多 30 帧，应用手机的旋转方向），去除拍摄地点、设备和日期等全部元数据，并生成 JPEG 封面。文件经可替换的存储接口保存在 .runtime/django-campus/square-videos 和 square-video-posters。
+
+播放只提供给能看到该动态的已核验同学，支持 Range 请求，每次最多返回 1 MB。视频随动态、账号注销或管理员删除一起删除；未发布的上传 2 小时后删除，孤立文件每小时清理。每人最多 2 个未发布的上传、每小时 5 个、每天 15 个。

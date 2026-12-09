@@ -1,0 +1,30 @@
+[Unit]
+Description=SameWave Campus video worker (re-encodes Square videos one at a time)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=samewave
+Group=samewave
+UMask=0027
+EnvironmentFile=/etc/samewave/samewave.env
+WorkingDirectory=/srv/samewave/current/django_project
+# One video at a time, at low priority and with its own limits, so a heavy video can never slow down
+# or stop the website on the 1 GiB VM. If ffmpeg exceeds the memory limit it is stopped and the video
+# is retried once, then reported to the student as too large. Logs carry no names or file contents.
+ExecStart=/srv/samewave/venv/bin/python manage.py campus_video_worker
+Nice=15
+CPUWeight=20
+CPUQuota=80%
+MemoryMax=450M
+MemorySwapMax=0
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/samewave/shared/runtime
+
+[Install]
+WantedBy=multi-user.target

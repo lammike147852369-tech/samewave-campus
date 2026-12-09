@@ -1,7 +1,7 @@
 """Student APIs persist native profiles and compatibility state atomically."""
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
-from . import chat, events, matching, nearby, pictures, square
+from . import chat, events, matching, nearby, pictures, square, videos
 from .services import Campus, Error
 
 PROFILE_FIELDS = ('nickname', 'age', 'country', 'zodiac', 'major', 'year', 'bio',
@@ -138,6 +138,7 @@ class DjangoCampus(Campus):
             square.forget(ids, self)
             square.trim_room(30, self.clock(), self)
             pictures.cleanup(self)
+            videos.cleanup(self)
             events.forget(ids)
             events.trim(90, self.clock())
             nearby.forget(ids)

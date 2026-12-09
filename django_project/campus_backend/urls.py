@@ -8,6 +8,7 @@ urlpatterns = [
     path('admin/moderation/decide/', moderation.decide, name='campus-moderation-decide'),
     path('admin/moderation/photo/<str:media_id>/', moderation.photo, name='campus-moderation-photo'),
     path('admin/moderation/picture/<str:picture_id>/', moderation.picture, name='campus-moderation-picture'),
+    path('admin/moderation/video/<str:video_id>/', moderation.video, name='campus-moderation-video'),
     path('admin/', admin.site.urls),
     path('', include('campus.urls')),
 ]

@@ -246,6 +246,32 @@ class SquarePicture(models.Model):
         verbose_name_plural = '广场图片'
 
 
+class SquareVideo(models.Model):
+    """A video on a Square post (one per post). Owner-confirmed 2026-12-09; see campus/videos.py.
+    It is uploaded in pieces (status "uploading"), checked and queued ("processing"), re-encoded by
+    the background video worker ("ready") or refused ("failed"). The files (MP4 and poster frame)
+    live in the swappable stores, not in the database. Until it is posted it has an expiry."""
+    STATUSES = [('uploading', '上传中'), ('processing', '处理中'), ('ready', '可发布'), ('failed', '处理失败')]
+    id = models.CharField('编号', max_length=36, primary_key=True)
+    owner = models.CharField('上传者', max_length=64, db_index=True)
+    post = models.ForeignKey(Post, null=True, blank=True, on_delete=models.CASCADE, related_name='videos')
+    status = models.CharField('状态', max_length=12, choices=STATUSES, default='uploading', db_index=True)
+    size = models.PositiveIntegerField('上传大小（字节）')
+    received = models.PositiveIntegerField('已收到（字节）', default=0)
+    width = models.PositiveSmallIntegerField('宽', default=0)
+    height = models.PositiveSmallIntegerField('高', default=0)
+    duration_ms = models.PositiveIntegerField('时长（毫秒）', default=0)
+    attempts = models.PositiveSmallIntegerField('处理次数', default=0)
+    failure = models.CharField('失败原因', max_length=120, blank=True, default='')
+    created_at = models.DateTimeField('上传时间', auto_now_add=True)
+    expires_at = models.DateTimeField('未使用到期', null=True, blank=True, db_index=True)
+
+    class Meta:
+        db_table = 'campus_square_video'
+        verbose_name = '广场视频'
+        verbose_name_plural = '广场视频'
+
+
 class Event(models.Model):
     """An open meetup hosted by a student. `cancelled` hides it without losing the audit trail."""
     host = models.CharField('发起人', max_length=64, db_index=True)

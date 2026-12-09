@@ -154,6 +154,12 @@ export const en: Dict = {
     uploading: 'Uploading pictures…', tooBig: 'Pictures must be 8 MB or smaller.',
     note: 'Pictures are shown without the place they were taken or any other hidden information, to verified students on campus.',
   },
+  videos: {
+    add: 'Add a video (up to 60 s)', remove: 'Remove video', preview: 'Preview of the chosen video', postVideo: 'Post video',
+    tooBig: 'Videos must be 50 MB or smaller.', tooLong: 'Videos can be at most 60 seconds long.', failed: 'The video could not be processed. Please try another one.',
+    uploading: (percent: number) => `Uploading video… ${percent}%`, processing: 'Processing the video. This usually takes a minute or two; please keep this page open…',
+    note: 'Videos are shown without the place they were filmed or any other hidden information, in a format that plays well on phones, to verified students on campus. A post can have pictures or one video.',
+  },
   nearby: {
     title: 'Classmates nearby',
     intro: 'See classmates who are close to you on campus right now. They may be in the same building, close enough to grab a meal.',
