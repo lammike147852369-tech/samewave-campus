@@ -5,7 +5,7 @@ import CampusPage from '../app/page';
 import {I18nProvider} from '../i18n';
 import {ApiError, CampusApi, ChatMessage, Me} from '../lib/api';
 
-const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: null}, media: [], csrf: 'session-test'};
+const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: 4102444800}, media: [], csrf: 'session-test'};
 const peer = {id: 'a', nickname: 'Amir', photos: []};
 let messages: ChatMessage[], myShared: string[], peerContacts: Record<string, string>, ended: boolean, hasMatch: boolean;
 const request = vi.spyOn(CampusApi.prototype, 'request');

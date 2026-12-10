@@ -40,7 +40,7 @@
 }
 ```
 
-version 必须使用最新 GET /me 返回值，已有旧资料时不一定是 0。首次新增要求昵称、整数年龄和三个私密字段；修改可仅提交需要变更的 profile/private 字段。兴趣最多 20 项，每项 30 字，按归一化结果去重。年龄 1–120 是字段校验范围，不代表已确认运营年龄政策。
+version 必须使用最新 GET /me 返回值，已有旧资料时不一定是 0。首次新增只要求昵称和整数年龄（2026-12-10 起）；学生 ID、WhatsApp 和 Instagram 为选填，提交空字符串即删除已保存的值，学生 ID 变更不再影响核验状态；修改可仅提交需要变更的 profile/private 字段。兴趣最多 20 项，每项 30 字，按归一化结果去重。年龄 1–120 是字段校验范围，不代表已确认运营年龄政策。
 
 成功返回 user、profile、private、version、visibility、verification、media、user_information_exists 和 request_id；私密内容只返回给本人。客户端不能提交 id、user_id、owner_id、email、campus、student_id_hash、照片 UUID 或创建时间等系统字段；version 仅用于并发校验，成功后的新版本由服务器生成。头像和照片通过原媒体上传接口处理，由服务器检查归属后同步引用。
 

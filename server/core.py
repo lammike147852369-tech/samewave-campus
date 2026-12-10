@@ -223,7 +223,12 @@ class Campus:
                         user_id = user['id']
                         db.execute('INSERT INTO profiles(user_id,data) VALUES(?,?) ON CONFLICT(user_id) DO NOTHING', (user_id, '{}'))
                         db.execute('INSERT INTO private_profiles(user_id,encrypted) VALUES(?,?) ON CONFLICT(user_id) DO NOTHING', (user_id, self.seal({})))
-                        db.execute('INSERT INTO verifications(user_id,status,updated_at) VALUES(?,\'unsubmitted\',?) ON CONFLICT(user_id) DO NOTHING', (user_id, now))
+                        # Sign in first, then wait for the owner's approval, then fill in the profile
+                        # (owner-confirmed 2026-12-10): signing in puts a new account, or one that never
+                        # asked before, straight into the review queue. Approved, pending and rejected
+                        # accounts keep their status.
+                        db.execute('INSERT INTO verifications(user_id,status,updated_at) VALUES(?,\'pending\',?) ON CONFLICT(user_id) DO NOTHING', (user_id, now))
+                        db.execute("UPDATE verifications SET status='pending',updated_at=? WHERE user_id=? AND status='unsubmitted'", (now, user_id))
                         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
                         db.execute('INSERT INTO sessions(token_hash,user_id,csrf,created_at,expires,verified_at) VALUES(?,?,?,?,?,?)', (digest(token), user_id, csrf, now, now + 604800, now))
         if failure:
@@ -316,6 +321,9 @@ class Campus:
             if not isinstance(value, str):
                 raise Error(400, '联系方式格式无效。')
             value = value.strip()
+            if not value:  # optional since 2026-12-10: an empty field removes the saved value
+                private.pop(key, None)
+                continue
             if key == 'student_id' and not 1 <= len(value) <= 40:
                 raise Error(400, '学生 ID 应为 1 至 40 字。')
             if key == 'whatsapp':
@@ -330,9 +338,8 @@ class Campus:
         student_hash = self.keyed(self.campus + ':' + private['student_id'].strip().casefold()) if private.get('student_id') else None
         if student_hash and db.execute('SELECT 1 FROM private_profiles WHERE student_hash=? AND user_id<>?', (student_hash, user_id)).fetchone():
             raise Error(409, '学生 ID 无法使用，请联系核验人员。')
-        changed_student = private.get('student_id') != current['private'].get('student_id')
-        if changed_student:
-            db.execute("UPDATE verifications SET status='unsubmitted',expires=NULL,updated_at=? WHERE user_id=?", (self.clock(), user_id))
+        # The owner approves the school email before the profile exists (2026-12-10), so a changed
+        # student ID no longer resets the approval.
         # Editing published content returns it to draft for explicit re-publication.
         result = db.execute("UPDATE profiles SET data=?,version=version+1,visibility=CASE WHEN visibility='published' THEN 'draft' ELSE visibility END WHERE user_id=? AND version=?", (packed(public), user_id, payload['version']))
         if result.rowcount != 1:
@@ -354,14 +361,12 @@ class Campus:
 
     def publish(self, db, user_id):
         current = self.me(db, user_id)
-        p, private = current['profile'], current['private']
+        p = current['profile']
         minimum = os.environ.get('MINIMUM_AGE')
         if not minimum:
             raise Error(503, '年龄准入规则尚待产品负责人确认，发布暂未启用。')
         if not p.get('nickname') or not p.get('age') or p['age'] < int(minimum):
             raise Error(400, '请填写昵称及符合准入规则的年龄。')
-        if not all(private.get(k) for k in ('student_id', 'whatsapp', 'instagram')):
-            raise Error(400, '学生 ID、WhatsApp 和 Instagram 均为必填。')
         if not self.eligible(db, user_id):
             raise Error(403, '在校资格尚未通过或已到期。')
         if any(m['status'] in ('pending', 'processing', 'rejected') for m in current['media']):
@@ -432,8 +437,8 @@ class Campus:
             if method == 'POST' and path == '/me/verification':
                 if payload:
                     raise Error(400, '核验状态由审核人员设置，请勿提交状态字段。')
-                if not self.me(db, me)['private'].get('student_id'):
-                    raise Error(400, '请先填写学生 ID。')
+                if self.eligible(db, me):
+                    raise Error(409, '你已通过核验，无需再次申请。')
                 db.execute("UPDATE verifications SET status='pending',expires=NULL,updated_at=? WHERE user_id=?", (self.clock(), me))
                 db.execute("UPDATE profiles SET visibility='draft',version=version+1 WHERE user_id=?", (me,))
                 return {'status': 'pending', 'message': '已进入核验队列，提交不代表通过。'}

@@ -336,3 +336,8 @@ PRODUCT.md 是产品范围依据，AGENTS.md 是后续开发约束。
 动态可以附带一个视频（与图片二选一），最长 60 秒、最大 50 MB，发布后立即显示。浏览器把视频分成每段最多 4 MB 上传（POST /api/v1/square/videos → …/chunk?offset= → …/complete），网络中断后从服务器已确认的位置继续。服务器用 ffprobe 检查真实格式（MP4、MOV、3GP、WebM、Matroska）、时长和分辨率（不超过 4K），然后排队；后台视频服务（manage.py campus_video_worker）逐个用 ffmpeg 转为 H.264/AAC MP4（长边最多 1280 像素、每秒最多 30 帧，应用手机的旋转方向），去除拍摄地点、设备和日期等全部元数据，并生成 JPEG 封面。文件经可替换的存储接口保存在 .runtime/django-campus/square-videos 和 square-video-posters。
 
 播放只提供给能看到该动态的已核验同学，支持 Range 请求，每次最多返回 1 MB。视频随动态、账号注销或管理员删除一起删除；未发布的上传 2 小时后删除，孤立文件每小时清理。每人最多 2 个未发布的上传、每小时 5 个、每天 15 个。
+
+## 简化注册（2026-12-10）
+
+登录页只需学校邮箱和六位验证码。新账号登录时即在 verifications 表中进入 pending（从未申请过的旧账号下次登录时同样进入），出现在 /admin/moderation/ 的核验队列中，只显示邮箱。等待期间前端只显示“等待审核”页面（frontend/features/auth/WaitingView.tsx），可检查审核状态、在未通过或到期后重新申请（POST /api/v1/me/verification，无需学生 ID；资格有效时返回 409），或注销账号。审核通过后，发布只要求昵称和年龄（及照片审核），学生 ID、WhatsApp、Instagram 为选填，空值即删除。
+

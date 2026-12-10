@@ -443,3 +443,12 @@ body::after {
 .media-pickers { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .upload-progress { margin: 4px 0 0; }
 .upload-progress progress { width: 100%; max-width: 320px; display: block; }
+
+/* Waiting for approval: sign in, wait, then fill in the profile (2026-12-10). */
+.waiting-card { max-width: 560px; margin: 24px auto; }
+.waiting-steps { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 10px; }
+.waiting-step { display: flex; gap: 12px; align-items: center; color: var(--muted, #a9a9b6); }
+.waiting-step span { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; border: 1px solid var(--line); font-size: 13px; }
+.waiting-step.done span { background: rgba(201, 242, 123, 0.18); border-color: rgba(201, 242, 123, 0.5); }
+.waiting-step.now { color: inherit; font-weight: 600; }
+.waiting-step.now span { border-color: rgba(201, 242, 123, 0.8); }
