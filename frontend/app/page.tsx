@@ -9,8 +9,7 @@ import {WaitingView} from '../features/auth/WaitingView';
 import {isApproved} from '../lib/verification';
 import {ProfileEditor} from '../features/profile/ProfileEditor';
 import {useProfileDraft} from '../features/profile/useProfileDraft';
-import {DiscoverView} from '../features/discover/DiscoverView';
-import {MatchView} from '../features/match/MatchView';
+import {DiscoverView, type DiscoverTab} from '../features/discover/DiscoverView';
 import {ChatView} from '../features/chat/ChatView';
 import {SquareView} from '../features/square/SquareView';
 import {EventsView} from '../features/events/EventsView';
@@ -27,7 +26,7 @@ export default function CampusPage() {
   const [people, setPeople] = useState<PublicProfile[]>([]), [cursor, setCursor] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]), [matches, setMatches] = useState<Suggestion[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]), [chatPeer, setChatPeer] = useState<string | null>(null);
-  const [eventToOpen, setEventToOpen] = useState<number | null>(null);
+  const [eventToOpen, setEventToOpen] = useState<number | null>(null), [discoverTab, setDiscoverTab] = useState<DiscoverTab>('match');
   const [modal, setModal] = useState<Modal>(null), [receipt, setReceipt] = useState('');
   const draft = useProfileDraft();
   const busyRef = useRef(false);
@@ -60,7 +59,7 @@ export default function CampusPage() {
   async function loadMatch() {
     const suggested = await api.request<{items: Suggestion[]}>('/matches/suggestions');
     const mutual = await api.request<{items: Suggestion[]}>('/matches');
-    setSuggestions(suggested.items); setMatches(mutual.items); setPage('match');
+    setSuggestions(suggested.items); setMatches(mutual.items);
   }
   async function loadChats() {setConversations((await api.request<{items: Conversation[]}>('/chats')).items);}
   async function openChat(peer: string | null) {await loadChats(); setChatPeer(peer); setPage('chat');}
@@ -73,8 +72,7 @@ export default function CampusPage() {
   function navigate(target: Page) {
     if (!me) {setPage('profile'); notify(t.loginFirst); return;}
     if (!isApproved(me)) {setPage('profile'); notify(t.waiting.first); return;}  // sign in, wait for approval, then everything opens
-    if (target === 'discover') {void run(() => discover()); return;}
-    if (target === 'match') {void run(() => loadMatch()); return;}
+    if (target === 'discover') {void run(async () => {await loadMatch(); await discover();}); return;}  // For you opens first
     if (target === 'chat') {void run(() => openChat(null)); return;}
     setPage(target);
   }
@@ -88,11 +86,10 @@ export default function CampusPage() {
   else if (!me) view = <LoginView ctx={ctx} onLoggedIn={() => setPage('profile')}/>;
   else if (!isApproved(me)) view = <WaitingView ctx={ctx} onApproved={() => setPage('profile')} onDelete={() => setModal({kind: 'delete'})}/>;
   else if (page === 'profile') view = <ProfileEditor ctx={ctx} draft={draft} onDelete={() => setModal({kind: 'delete'})}/>;
-  else if (page === 'discover') view = <DiscoverView ctx={ctx} people={people} hasMore={!!cursor} busy={busy}
+  else if (page === 'discover') view = <DiscoverView ctx={ctx} people={people} hasMore={!!cursor} busy={busy} tab={discoverTab} onTab={setDiscoverTab}
     onRefresh={() => void run(() => discover())} onMore={() => void run(() => discover(true))}
-    onOpen={p => void run(async () => setModal({kind: 'profile', person: await api.request<PublicProfile>('/profiles/' + p.id)}))}/>;
-  else if (page === 'match') view = <MatchView suggestions={suggestions} matches={matches} busy={busy} myName={me.profile.nickname}
-    onRefresh={() => void run(() => loadMatch())} onLike={(p, wanted) => void run(() => like(p, wanted))} onMessage={p => void run(() => openChat(p.id))}
+    suggestions={suggestions} matches={matches} onMatchRefresh={() => void run(() => loadMatch())}
+    onLike={(p, wanted) => void run(() => like(p, wanted))} onMessage={p => void run(() => openChat(p.id))}
     onOpen={p => void run(async () => setModal({kind: 'profile', person: await api.request<PublicProfile>('/profiles/' + p.id)}))}/>;
   else if (page === 'square') view = <SquareView ctx={ctx} onProfile={id => void run(async () => setModal({kind: 'profile', person: await api.request<PublicProfile>('/profiles/' + id)}))}/>;
   else if (page === 'chat') view = <ChatView ctx={ctx} conversations={conversations} openPeer={chatPeer} onOpenPeer={setChatPeer} onReload={loadChats} onOpenEvent={id => {setEventToOpen(id); setPage('events');}}
@@ -107,7 +104,7 @@ export default function CampusPage() {
     <ModalLayer modal={modal} busy={busy} busyRef={busyRef} onClose={() => setModal(null)}
       onReportForm={person => setModal({kind: 'report', person})}
       onDelete={() => void run(async () => {const result = await api.request<{receipt: string}>('/me', 'DELETE', {}); clearAccount(); setReceipt(result.receipt); notify(t.modal.deleteAccepted);})}
-      onBlock={person => void run(async () => {await api.request('/blocks', 'POST', {target_id: person.id}); setModal(null); if (page === 'square' || page === 'events') {/* these pages reload themselves when reopened */} else if (page === 'chat') await openChat(null); else await (page === 'match' ? loadMatch() : discover()); notify(t.modal.blocked);})}
+      onBlock={person => void run(async () => {await api.request('/blocks', 'POST', {target_id: person.id}); setModal(null); if (page === 'square' || page === 'events') {/* these pages reload themselves when reopened */} else if (page === 'chat') await openChat(null); else {await loadMatch(); await discover();} notify(t.modal.blocked);})}
       onReport={(person, category, details) => void run(async () => {await api.request('/reports', 'POST', {target_id: person.id, category, details}); setModal(null); notify(t.modal.reported);})}/>
   </>;
 }

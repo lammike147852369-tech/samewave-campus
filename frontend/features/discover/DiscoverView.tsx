@@ -1,15 +1,21 @@
 import {useState} from 'react';
-import type {PublicProfile} from '../../lib/api';
+import type {PublicProfile, Suggestion} from '../../lib/api';
+import {MatchView} from '../match/MatchView';
 import type {AppCtx} from '../../lib/app';
 import {NearbyView} from '../nearby/NearbyView';
 import {useI18n} from '../../i18n';
 import {ProfileCard} from '../../components/ProfileCard';
 
-type Props = {ctx: AppCtx; people: PublicProfile[]; hasMore: boolean; busy: boolean; onRefresh: () => void; onMore: () => void; onOpen: (person: PublicProfile) => void};
-export function DiscoverView({ctx, people, hasMore, busy, onRefresh, onMore, onOpen}: Props) {
+export type DiscoverTab = 'match' | 'all' | 'nearby';
+type Props = {
+  ctx: AppCtx; people: PublicProfile[]; hasMore: boolean; busy: boolean; onRefresh: () => void; onMore: () => void; onOpen: (person: PublicProfile) => void;
+  suggestions: Suggestion[]; matches: Suggestion[]; onMatchRefresh: () => void; onLike: (person: Suggestion, like: boolean) => void; onMessage: (person: Suggestion) => void;
+  tab: DiscoverTab; onTab: (tab: DiscoverTab) => void;
+};
+/** Discover = For you (interest matching, likes, mutual matches) + Everyone (search) + Nearby, one tab since 2026-12-11. */
+export function DiscoverView({ctx, people, hasMore, busy, onRefresh, onMore, onOpen, suggestions, matches, onMatchRefresh, onLike, onMessage, tab, onTab}: Props) {
   const {t} = useI18n();
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<'all' | 'nearby'>('all');
   const shown = people.filter(p => [p.nickname, ...(p.interests || [])].join(' ').toLowerCase().includes(search.toLowerCase()));
   return <>
     <div className="page-heading">
@@ -18,10 +24,12 @@ export function DiscoverView({ctx, people, hasMore, busy, onRefresh, onMore, onO
         <p className="subtitle">{t.discover.subtitle}</p>
       </div>
       <div className="segmented" role="tablist" aria-label={t.nav.discover}>
-        {(['all', 'nearby'] as const).map(key => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{t.discover.tabs[key]}</button>)}
+        {(['match', 'all', 'nearby'] as const).map(key => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => onTab(key)}>{t.discover.tabs[key]}</button>)}
       </div>
     </div>
-    {tab === 'nearby' ? <NearbyView ctx={ctx} onProfile={onOpen}/> : <>
+    {tab === 'match' ? <MatchView suggestions={suggestions} matches={matches} busy={busy} myName={ctx.me?.profile.nickname}
+      onRefresh={onMatchRefresh} onOpen={onOpen} onLike={onLike} onMessage={onMessage}/>
+    : tab === 'nearby' ? <NearbyView ctx={ctx} onProfile={onOpen}/> : <>
     <button className="outline" disabled={busy} onClick={onRefresh}>{t.discover.refresh}</button>
     <label className="field search-field"><span>{t.discover.search}</span>
       <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t.discover.searchPlaceholder}/>
