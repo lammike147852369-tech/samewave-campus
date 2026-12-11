@@ -7,7 +7,8 @@ import type {ProfileDraft} from './useProfileDraft';
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 
-/** Profile form, photos, verification and publishing. The server decides every rule; this only sends requests. */
+/** Profile form, photos and publishing, opened once the school email is approved. Only nickname and age are required
+ * (owner-confirmed 2026-12-10). The server decides every rule; this only sends requests. */
 export function ProfileEditor({ctx, draft, onDelete}: {ctx: AppCtx; draft: ProfileDraft; onDelete: () => void}) {
   const {t} = useI18n();
   const {api, busy, config, run, notify, adopt, setMe} = ctx;
@@ -97,8 +98,8 @@ export function ProfileEditor({ctx, draft, onDelete}: {ctx: AppCtx; draft: Profi
             <div className="private-panel">
               <h3>{t.editor.privateTitle}</h3>
               <p className="small">{t.editor.privateNote}</p>
-              {privateFields.map(([key, label, max, placeholder]) => <label className="field" key={key}><span>{label}{t.editor.required}</span>
-                <input name={key} required autoComplete="off" maxLength={max} value={privateData[key] || ''} onChange={e => setPrivate(p => ({...p, [key]: e.target.value}))} placeholder={placeholder}/>
+              {privateFields.map(([key, label, max, placeholder]) => <label className="field" key={key}><span>{label}{t.editor.optional}</span>
+                <input name={key} autoComplete="off" maxLength={max} value={privateData[key] || ''} onChange={e => setPrivate(p => ({...p, [key]: e.target.value}))} placeholder={placeholder}/>
               </label>)}
             </div>
             <div className="checks">
@@ -127,7 +128,6 @@ export function ProfileEditor({ctx, draft, onDelete}: {ctx: AppCtx; draft: Profi
           <h2>{t.editor.visibilityTitle}</h2>
           <p className="small">{t.editor.visibilityNote}</p>
           <div className="button-row">
-            <button disabled={busy} className="outline" onClick={() => void run(async () => {requireSaved(); await api.request('/me/verification', 'POST', {}); adopt(await api.request<Me>('/me')); notify(t.editor.verifySent);})}>{t.editor.verify}</button>
             <button disabled={busy} className="primary" onClick={() => void run(async () => {requireSaved(); adopt(await api.request<Me>('/me/profile/publish', 'POST', {})); notify(t.editor.published);})}>{t.editor.publish}</button>
             <button disabled={busy} className="outline" onClick={() => void run(async () => {const fresh = await api.request<Me>('/me/profile/pause', 'POST', {}); setMe(fresh); notify(t.editor.paused);})}>{t.editor.pause}</button>
           </div>

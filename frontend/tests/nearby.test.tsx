@@ -6,7 +6,7 @@ import {I18nProvider} from '../i18n';
 import {ApiError, CampusApi, Me, NearbyPerson} from '../lib/api';
 import {UPDATE_EVERY_MS} from '../features/nearby/NearbyView';
 
-const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: null}, media: [], csrf: 'session-test'};
+const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: 4102444800}, media: [], csrf: 'session-test'};
 const amir: NearbyPerson = {id: 'a', nickname: 'Amir', age: 22, interests: ['观鸟'], photos: [], distance: 'within_500m', shared_interests: ['观鸟'], liked: false};
 const sofia: NearbyPerson = {id: 's', nickname: 'Sofia', age: 20, interests: ['阅读'], photos: [], distance: 'within_2km', shared_interests: [], liked: false};
 let enabled: boolean, outside: boolean, tooSoon: boolean;

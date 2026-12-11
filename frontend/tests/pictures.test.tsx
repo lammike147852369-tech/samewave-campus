@@ -6,7 +6,7 @@ import {I18nProvider} from '../i18n';
 import {CampusApi, Me, RoomLine, SquarePost} from '../lib/api';
 import {fitWithin, MAX_UPLOAD_BYTES, pictureUrl} from '../lib/pictures';
 
-const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['摄影']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: null}, media: [], csrf: 'session-test'};
+const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['摄影']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: 4102444800}, media: [], csrf: 'session-test'};
 const amir = {id: 'a', nickname: 'Amir', photos: []}, self = {id: 'me', nickname: '小林', photos: []};
 const pic = (n: number) => ({id: `0000000${n}-0000-4000-8000-000000000000`, width: 1600, height: 1200});
 let posts: SquarePost[], room: RoomLine[], uploads: number;

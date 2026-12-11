@@ -5,7 +5,7 @@ import CampusPage from '../app/page';
 import {I18nProvider} from '../i18n';
 import {ApiError, CampusApi, Me, Suggestion} from '../lib/api';
 
-const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟', '咖啡']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: null}, media: [], csrf: 'session-test'};
+const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟', '咖啡']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: 4102444800}, media: [], csrf: 'session-test'};
 const person = (id: string, nickname: string, shared: string[], rare: string[] = []): Suggestion => ({id, nickname, age: 22, interests: shared, photos: [], shared_interests: shared, rare_shared_interests: rare, liked: false});
 let suggestions: Suggestion[], matches: Suggestion[], eligible: boolean, likesBack: boolean;
 const request = vi.spyOn(CampusApi.prototype, 'request');

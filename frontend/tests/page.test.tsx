@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import CampusPage from '../app/page';
 import {ApiError, CampusApi, Me} from '../lib/api';
-const original:Me={user_information_exists:true,user:{id:'test-user',email:'student@example.test',campus:'unm'},profile:{nickname:'小林',age:21,interests:['观鸟']},private:{student_id:'TEST1',whatsapp:'+60123456789',instagram:'student_test'},version:1,visibility:'draft',verification:{status:'unsubmitted',expires:null},media:[],csrf:'session-test'};
+const original:Me={user_information_exists:true,user:{id:'test-user',email:'student@example.test',campus:'unm'},profile:{nickname:'小林',age:21,interests:['观鸟']},private:{student_id:'TEST1',whatsapp:'+60123456789',instagram:'student_test'},version:1,visibility:'draft',verification:{status:'approved',expires:4102444800},media:[],csrf:'session-test'};
 let loggedIn=false, conflict=false;
 let stored:Me;
 const request=vi.spyOn(CampusApi.prototype,'request');

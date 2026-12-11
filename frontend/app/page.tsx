@@ -5,6 +5,8 @@ import type {AppCtx} from '../lib/app';
 import {useI18n} from '../i18n';
 import {Shell, type Page} from '../components/Shell';
 import {LoginView} from '../features/auth/LoginView';
+import {WaitingView} from '../features/auth/WaitingView';
+import {isApproved} from '../lib/verification';
 import {ProfileEditor} from '../features/profile/ProfileEditor';
 import {useProfileDraft} from '../features/profile/useProfileDraft';
 import {DiscoverView} from '../features/discover/DiscoverView';
@@ -70,6 +72,7 @@ export default function CampusPage() {
   }
   function navigate(target: Page) {
     if (!me) {setPage('profile'); notify(t.loginFirst); return;}
+    if (!isApproved(me)) {setPage('profile'); notify(t.waiting.first); return;}  // sign in, wait for approval, then everything opens
     if (target === 'discover') {void run(() => discover()); return;}
     if (target === 'match') {void run(() => loadMatch()); return;}
     if (target === 'chat') {void run(() => openChat(null)); return;}
@@ -83,6 +86,7 @@ export default function CampusPage() {
     <button className="primary" disabled={busy} onClick={() => void run(async () => {await bootstrap(); notify(t.reconnected);})}>{t.reconnect}</button></div>;
   else if (receipt) view = <ReceiptView ctx={ctx} receipt={receipt} onBack={() => setReceipt('')}/>;
   else if (!me) view = <LoginView ctx={ctx} onLoggedIn={() => setPage('profile')}/>;
+  else if (!isApproved(me)) view = <WaitingView ctx={ctx} onApproved={() => setPage('profile')} onDelete={() => setModal({kind: 'delete'})}/>;
   else if (page === 'profile') view = <ProfileEditor ctx={ctx} draft={draft} onDelete={() => setModal({kind: 'delete'})}/>;
   else if (page === 'discover') view = <DiscoverView ctx={ctx} people={people} hasMore={!!cursor} busy={busy}
     onRefresh={() => void run(() => discover())} onMore={() => void run(() => discover(true))}

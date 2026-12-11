@@ -87,8 +87,10 @@ class CampusTest(unittest.TestCase):
             self.app.dispatch('POST', '/auth/email-code', {'email': email}, ip='d')
             login = self.app.dispatch('POST', '/auth/verify', {'email': email, 'code': self.codes['student1@nottingham.edu.my']}, ip='d')
             me = self.app.dispatch('GET', '/me', token=login['_session'])
-            # A school mailbox alone never grants student status.
-            self.assertEqual(me['verification']['status'], 'unsubmitted')
+            # A school mailbox alone never grants student status: signing in only joins the review queue.
+            self.assertEqual(me['verification']['status'], 'pending')
+            with self.app.db.transaction() as db:
+                self.assertFalse(self.app.eligible(db, me['user']['id']))
             self.assertFalse(self.app.dispatch('GET', '/config')['email_is_campus_verification'])
 
     def test_expired_code_and_email_rate_limit(self):
@@ -124,14 +126,16 @@ class CampusTest(unittest.TestCase):
         self.assertEqual(self.call(a, 'GET', '/me')['visibility'], 'draft')
         self.rejected(400, lambda: self.save(a, profile={'age': True}))
 
-    def test_student_id_uniqueness_and_change_requires_reverification(self):
+    def test_student_id_is_unique_and_changing_it_keeps_the_approval(self):
+        # The owner approves the school email before any profile exists (2026-12-10),
+        # so the student ID no longer decides or resets the approval.
         a, b = self.account('alice'), self.account('bob')
         self.ready(a, 'TEST123')
         self.rejected(409, lambda: self.save(b, private={'student_id': ' test123 '}))
         self.save(a, private={'student_id': 'TEST456'})
         me = self.call(a, 'GET', '/me')
-        self.assertEqual(me['verification']['status'], 'unsubmitted')
-        self.rejected(403, lambda: self.call(a, 'POST', '/me/profile/publish', {}))
+        self.assertEqual(me['verification']['status'], 'approved')
+        self.assertEqual(self.call(a, 'POST', '/me/profile/publish', {})['visibility'], 'published')
 
     def test_interests_normalization_preserves_rare_interests(self):
         a = self.account('alice')
@@ -140,15 +144,54 @@ class CampusTest(unittest.TestCase):
         self.rejected(400, lambda: self.save(a, profile={'interests': ['x'*31]}))
         self.rejected(400, lambda: self.save(a, profile={'interests': [str(i) for i in range(21)]}))
 
-    def test_policy_and_required_fields_gate_publication(self):
+    def test_policy_approval_nickname_and_age_gate_publication(self):
         a = self.account('alice')
         with patch.dict(os.environ, {'MINIMUM_AGE': ''}):
             self.rejected(503, lambda: self.call(a, 'POST', '/me/profile/publish', {}))
-        self.rejected(400, lambda: self.call(a, 'POST', '/me/profile/publish', {}))
+        self.rejected(400, lambda: self.call(a, 'POST', '/me/profile/publish', {}))  # no nickname or age yet
         self.save(a, profile={'nickname': '测试', 'age': 21})
-        self.rejected(400, lambda: self.call(a, 'POST', '/me/profile/publish', {}))
+        self.rejected(403, lambda: self.call(a, 'POST', '/me/profile/publish', {}))  # still waiting for approval
         with patch.dict(os.environ, {'VERIFICATION_POLICY': ''}):
             self.rejected(503, lambda: self.app.moderate('approve-user', a['id'], 'test'))
+        self.app.moderate('approve-user', a['id'], 'test')
+        # Student ID, WhatsApp and Instagram are optional since 2026-12-10.
+        self.assertEqual(self.call(a, 'POST', '/me/profile/publish', {})['visibility'], 'published')
+        self.save(a, profile={'age': 16})
+        self.rejected(400, lambda: self.call(a, 'POST', '/me/profile/publish', {}))  # under the minimum age
+
+    def test_signing_in_joins_the_review_queue_and_approval_comes_before_the_profile(self):
+        a = self.account('alice')
+        me = self.call(a, 'GET', '/me')
+        self.assertEqual((me['verification']['status'], me['profile'], me['private']), ('pending', {}, {}))
+        self.app.moderate('approve-user', a['id'], 'test-reviewer')  # approvable with only the email
+        self.assertEqual(self.call(a, 'GET', '/me')['verification']['status'], 'approved')
+        self.rejected(409, lambda: self.call(a, 'POST', '/me/verification', {}))  # an approval cannot be reset by asking again
+        # Signing in again changes nothing for an approved account...
+        self.app.dispatch('POST', '/auth/email-code', {'email': a['email']}, ip='again')
+        self.app.dispatch('POST', '/auth/verify', {'email': a['email'], 'code': self.codes[a['email']]}, ip='again')
+        self.assertEqual(self.call(a, 'GET', '/me')['verification']['status'], 'approved')
+        # ...nor for a rejected one, which can ask again without a student ID.
+        b = self.account('bob')
+        self.app.moderate('reject-user', b['id'], 'test-reviewer')
+        self.app.dispatch('POST', '/auth/email-code', {'email': b['email']}, ip='bob2')
+        self.app.dispatch('POST', '/auth/verify', {'email': b['email'], 'code': self.codes[b['email']]}, ip='bob2')
+        self.assertEqual(self.call(b, 'GET', '/me')['verification']['status'], 'rejected')
+        self.assertEqual(self.call(b, 'POST', '/me/verification', {})['status'], 'pending')
+
+    def test_an_account_that_never_asked_joins_the_queue_at_its_next_sign_in(self):
+        a = self.account('alice')
+        with self.app.db.transaction() as db:  # an account from before 2026-12-10 that never submitted
+            db.execute("UPDATE verifications SET status='unsubmitted' WHERE user_id=?", (a['id'],))
+        self.app.dispatch('POST', '/auth/email-code', {'email': a['email']}, ip='later')
+        self.app.dispatch('POST', '/auth/verify', {'email': a['email'], 'code': self.codes[a['email']]}, ip='later')
+        self.assertEqual(self.call(a, 'GET', '/me')['verification']['status'], 'pending')
+
+    def test_student_id_whatsapp_and_instagram_are_optional_and_can_be_removed(self):
+        a = self.account('alice')
+        saved = self.save(a, profile={'nickname': '测试', 'age': 21}, private={'whatsapp': '+60123456789'})
+        self.assertEqual(saved['private'], {'whatsapp': '+60123456789'})
+        self.assertEqual(self.save(a, private={'whatsapp': '', 'instagram': '  '})['private'], {})
+        self.rejected(400, lambda: self.save(a, private={'whatsapp': '12345'}))  # a value that is given is still checked
 
     def test_photo_spoof_exif_idor_moderation_and_owner_only_deletion(self):
         a, b = self.account('alice'), self.account('bob')
