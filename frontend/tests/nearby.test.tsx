@@ -60,9 +60,9 @@ it('turns on after one position fix and lists classmates by rough range only', a
   expect(within(card).getByText('你们都喜欢：')).toBeVisible();
   expect(within(screen.getByRole('heading', {name: /Sofia/}).closest('article')!).getByText('2 公里内')).toBeVisible();
   expect(document.body.textContent).not.toMatch(/2\.9451|101\.8742/);  // coordinates are never displayed
-  await user.click(within(card).getByRole('button', {name: '喜欢 ♡'}));
+  await user.click(within(card).getByRole('button', {name: '关注 +'}));
   expect(request).toHaveBeenCalledWith('/likes', 'POST', {target_id: 'a'});
-  expect(await within(card).findByRole('button', {name: /已喜欢/})).toBeVisible();
+  expect(await within(card).findByRole('button', {name: /已关注/})).toBeVisible();
   await user.click(screen.getByRole('button', {name: '关闭'}));
   expect(request).toHaveBeenCalledWith('/nearby/presence', 'DELETE', {});
   expect(await screen.findByText('已关闭附近，你的位置已删除。')).toBeVisible();

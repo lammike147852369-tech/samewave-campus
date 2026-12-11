@@ -675,7 +675,7 @@
     },
     "/profiles": {
       "get": {
-        "summary": "读取同校园可见资料",
+        "summary": "读取同校园可见资料；每项含 following 与 mutual",
         "security": [
           {
             "sessionCookie": []
@@ -720,7 +720,7 @@
     },
     "/profiles/{id}": {
       "get": {
-        "summary": "读取指定可见公开资料",
+        "summary": "读取指定可见公开资料；含 following（我是否关注对方）与 mutual（是否互相关注）。对方是否关注我只在互相关注时体现",
         "security": [
           {
             "sessionCookie": []
@@ -1643,7 +1643,7 @@
     },
     "/likes": {
       "post": {
-        "summary": "向可见的已发布资料表示喜欢；返回 liked 与 matched。对方喜欢回来之前不会告知对方",
+        "summary": "关注一位可见的已发布同学（2026-12-11 起“喜欢”改称“关注”，接口名保留）；返回 liked 与 matched。互相关注即可私聊；对方关注回来之前不会告知对方",
         "security": [
           {
             "sessionCookie": []
@@ -1718,7 +1718,7 @@
     },
     "/likes/{id}": {
       "delete": {
-        "summary": "取消自己发出的喜欢",
+        "summary": "取消关注；互相关注结束，私聊和联系方式共享随之结束",
         "security": [
           {
             "sessionCookie": []

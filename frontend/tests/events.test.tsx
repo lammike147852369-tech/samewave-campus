@@ -107,9 +107,9 @@ it('explains why an event may suit me: a shared interest, or someone I matched w
   await openEvents();
   const card = await screen.findByRole('article', {name: '周五桌游局'});
   expect(within(card).getByText('和你的兴趣相同：桌游')).toBeVisible();
-  expect(within(card).getByText('你喜欢的人也会去：Mei')).toBeVisible();
+  expect(within(card).getByText('和你互相关注的人也会去：Mei')).toBeVisible();
   expect(within(card).getByText('卡坦岛')).not.toHaveClass('rare');
   const plain = screen.getByRole('article', {name: '普通活动'});
   expect(within(plain).queryByText(/和你的兴趣相同/)).not.toBeInTheDocument();
-  expect(within(plain).queryByText(/你喜欢的人也会去/)).not.toBeInTheDocument();
+  expect(within(plain).queryByText(/和你互相关注的人也会去/)).not.toBeInTheDocument();
 });
