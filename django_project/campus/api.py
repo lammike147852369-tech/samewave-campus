@@ -2,15 +2,50 @@
 import json
 import logging
 from django.conf import settings
-from django.http import HttpResponse, JsonResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from functools import wraps
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.csrf import ensure_csrf_cookie
+from . import videos
 from .pictures import MAX_UPLOAD_BYTES as SQUARE_PICTURE_BYTES
 from .services import Error, MAX_BYTES, get_service, uid
 
 logger = logging.getLogger(__name__)
+
+
+def _video_route(route, last):
+    """True for square/videos/<id>/<last>."""
+    parts = route.split('/')
+    return len(parts) == 4 and parts[:2] == ['square', 'videos'] and len(parts[2]) == 36 and parts[3] == last
+
+
+def _video_response(result):
+    """Video playback with byte ranges, at most videos.PLAY_SLICE bytes per response, so a slow
+    phone never holds a web worker for long (the browser asks for the next range by itself)."""
+    size, stream = result['_size'], result['_stream']
+    wanted = videos.byte_range(result.get('_range', ''), size) if size else None
+    if wanted is None:
+        stream.close()
+        response = HttpResponse(status=416)
+        response['Content-Range'] = f'bytes */{size}'
+        return response
+    start, end, partial = wanted
+    if partial:
+        try:
+            stream.seek(start)
+            data = stream.read(end - start + 1)
+        finally:
+            stream.close()
+        response = HttpResponse(data, status=206, content_type=result['_type'])
+        response['Content-Range'] = f'bytes {start}-{start + len(data) - 1}/{size}'
+    else:
+        response = FileResponse(stream, content_type=result['_type'])
+        response['Content-Length'] = str(size)
+    response['Accept-Ranges'] = 'bytes'
+    response['Cache-Control'] = result.get('_cache', 'private, max-age=3600')
+    response.campus_cacheable = True
+    return response
 
 
 def csrf_failure(request, reason=''):
@@ -50,10 +85,13 @@ def api(request, route):
             if (request.headers.get('Origin') != f'{request.scheme}://{request.get_host()}'
                     or request.headers.get('Sec-Fetch-Site') == 'cross-site'):
                 raise Error(403, '仅接受来自本站的请求。')
-            # Raw picture bodies: profile photos (2 MiB) and Square pictures (8 MiB); everything else is small JSON.
+            # Raw bodies: profile photos (2 MiB), Square pictures (8 MiB) and pieces of Square videos
+            # (4 MiB each); everything else is small JSON.
             square_picture = route == 'square/pictures' and request.method == 'POST'
+            video_piece = _video_route(route, 'chunk') and request.method == 'POST'
             image = square_picture or (route.startswith('media/') and route.endswith('/complete'))
-            limit = SQUARE_PICTURE_BYTES if square_picture else MAX_BYTES if image else 65536
+            limit = (SQUARE_PICTURE_BYTES if square_picture else videos.CHUNK_BYTES if video_piece
+                     else MAX_BYTES if image else 65536)
             try:
                 size = int(request.META.get('CONTENT_LENGTH') or 0)
             except ValueError:
@@ -63,7 +101,9 @@ def api(request, route):
             raw = request.body
             if len(raw) > limit:
                 raise Error(413, '请求内容超过大小限制。')
-            if image:
+            if video_piece:
+                payload = {'_raw': raw, 'offset': request.GET.get('offset')}
+            elif image:
                 payload = {'_raw': raw}
             else:
                 if request.content_type != 'application/json':
@@ -76,6 +116,9 @@ def api(request, route):
                     raise Error(400, '请求应为 JSON 对象。')
         else:
             payload = request.GET.dict()
+            payload.pop('_range', None)
+            if _video_route(route, 'file'):
+                payload['_range'] = request.headers.get('Range', '')
         app = get_service()
         result = app.dispatch(request.method, '/' + route, payload,
                               request.COOKIES.get('campus_session', ''),
@@ -85,7 +128,9 @@ def api(request, route):
         clear = result.pop('_clear_session', False)
         if route == 'config':
             result.update(django_csrf=get_token(request), backend='django', frontend='react-nextjs')
-        if '_image' in result:
+        if '_stream' in result:
+            response = _video_response(result)
+        elif '_image' in result:
             response = HttpResponse(result['_image'], content_type='image/jpeg')
             if result.get('_cache'):
                 response['Cache-Control'] = result['_cache']

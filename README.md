@@ -21,6 +21,7 @@ Many students find it hard to talk to strangers, and social media can make in-pe
 - **Interest matching.** Students are ranked by shared tags. Likes are private, and a mutual like becomes a match.
 - **Private chat.** Matched students can chat and choose to share contact details.
 - **Campus Square.** A public feed for posts, likes and comments, plus a campus-wide chat room. Posts can carry pictures; the server re-encodes them and strips all metadata, including GPS.
+- **Square videos.** A post can carry one video (or pictures, not both), up to 60 seconds and 50 MB. Videos upload in 4 MB pieces that resume after a dropped connection. A background worker re-encodes them to H.264 MP4 (at most 1280 px and 30 fps) and strips all metadata, including the place they were filmed.
 - **Events and meetups.** Students can host board games, dinners or walks, set a group size and chat with members.
 - **Nearby (opt-in).** This is off by default. It only works inside a configured campus circle, stores a coarse grid cell rather than coordinates, and expires automatically.
 - **Safety tools.** Block, report, pause your profile and delete your account.
@@ -34,6 +35,7 @@ Many students find it hard to talk to strangers, and social media can make in-pe
 | Frontend | Next.js 16 (static export), React 19, TypeScript, pnpm |
 | Database | PostgreSQL (production), SQLite (local development) |
 | Images | Pillow (resize, compress, strip metadata); storage interface swappable to object storage |
+| Video | ffmpeg / ffprobe (format check, re-encode, poster frame), run by a separate background worker |
 | Crypto | `cryptography` (Fernet) for private fields, HMAC for student-ID de-duplication |
 | Serving | gunicorn behind a reverse proxy (an example Caddy setup is in `deploy/self-host/`) |
 | Tests | Python `unittest` / Django test runner, Vitest |
@@ -52,7 +54,7 @@ dist/, account/   Earlier static prototypes (kept for reference)
 
 ## Local setup
 
-Prerequisites: **Python 3.12**, **Node.js 20.9+** and **pnpm** (`corepack enable`).
+Prerequisites: **Python 3.12**, **Node.js 20.9+**, **pnpm** (`corepack enable`) and **ffmpeg** (macOS: `brew install ffmpeg`; Ubuntu: `sudo apt install ffmpeg`).
 
 1. **Clone the repo**
    ```sh
@@ -123,7 +125,8 @@ Keep `PROFILE_ENCRYPTION_KEY` and `STUDENT_HASH_KEY` backed up somewhere other t
   ```
 - Use **PostgreSQL** in production. Run `migrate` and `collectstatic` on every release.
 - Give each app on a shared server its own directory, env file, port and database.
-- Allow image uploads of up to about 9 MB on the picture upload paths in your proxy.
+- Allow image uploads of up to about 9 MB on the picture upload paths in your proxy. Video pieces are 4 MB, so they fit the normal limit.
+- Install **ffmpeg** and run the video worker next to the web app: `python django_project/manage.py campus_video_worker` (example unit with memory and CPU limits: `deploy/self-host/samewave-video.service`). In development, videos are processed in a thread of the web app instead (`CAMPUS_VIDEO_WORKER=inline`, the default when `DJANGO_ENV=development`).
 - Schedule the hourly cleanup command (see `deploy/self-host/samewave-cleanup.*`), and back up the database and the runtime folder.
 - `deploy/self-host/` contains example scripts for Ubuntu 24.04 with PostgreSQL, Caddy and systemd. Read them before running anything; they assume a fresh server.
 

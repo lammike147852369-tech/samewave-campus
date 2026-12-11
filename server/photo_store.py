@@ -7,6 +7,7 @@ goes through the app's checks first, and nothing here is served from a public pa
 """
 import os
 import re
+import shutil
 from pathlib import Path
 
 PHOTO_ID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')  # uid() makes UUIDs
@@ -30,18 +31,28 @@ class PhotoStore:
         """All stored media ids (used to clean up orphaned files)."""
         raise NotImplementedError
 
+    def put_file(self, media_id, source):
+        """Store a finished local file (a transcoded video) without reading it into memory.
+        The source file is consumed (moved or deleted)."""
+        raise NotImplementedError
+
+    def open(self, media_id):
+        """(size in bytes, readable binary file) for streaming large files such as videos, or None."""
+        raise NotImplementedError
+
 
 class LocalPhotoStore(PhotoStore):
-    """Photos as <media id>.jpg in a private folder (mode 700) on this server."""
+    """Files as <media id><suffix> (".jpg" for photos, ".mp4" for videos) in a private folder (mode 700)."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, suffix='.jpg'):
         self.folder = Path(folder)
+        self.suffix = suffix
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     def _path(self, media_id):
         if not PHOTO_ID.match(media_id or ''):
             raise ValueError('bad media id')
-        return self.folder / (media_id + '.jpg')
+        return self.folder / (media_id + self.suffix)
 
     def put(self, media_id, data):
         path = self._path(media_id)
@@ -59,4 +70,20 @@ class LocalPhotoStore(PhotoStore):
         self._path(media_id).unlink(missing_ok=True)
 
     def ids(self):
-        return [p.stem for p in self.folder.glob('*.jpg') if PHOTO_ID.match(p.stem)]
+        return [p.stem for p in self.folder.glob('*' + self.suffix) if PHOTO_ID.match(p.stem)]
+
+    def put_file(self, media_id, source):
+        path = self._path(media_id)
+        tmp = path.with_suffix('.tmp')
+        shutil.copyfile(source, tmp)  # works across file systems; the copy is then renamed into place
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+        Path(source).unlink(missing_ok=True)
+
+    def open(self, media_id):
+        path = self._path(media_id)
+        try:
+            stream = path.open('rb')
+        except FileNotFoundError:
+            return None
+        return os.fstat(stream.fileno()).st_size, stream

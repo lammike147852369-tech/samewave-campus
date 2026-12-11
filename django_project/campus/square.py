@@ -1,12 +1,12 @@
 """Campus Square: public posts with likes and comments, and one live chat room.
-Posts carry up to 4 pictures and room messages 1 (see pictures.py).
+Posts carry up to 4 pictures or one video, and room messages 1 picture (see pictures.py, videos.py).
 
 Everything here is visible to verified students of the same campus. Writing needs a
 published profile, so every post has a visible author. Content from people who have
 paused, lost verification, been banned, or are blocked in either direction is hidden.
 """
 from django.db.models import Count, Q
-from . import pictures
+from . import pictures, videos
 from .services import Error
 
 POST_LENGTH, COMMENT_LENGTH, ROOM_LENGTH = 500, 300, 300
@@ -63,10 +63,11 @@ def _stamp(moment):
     return int(moment.timestamp())
 
 
-def _post_view(app, db, post, me, cache, liked, photos):
+def _post_view(app, db, post, me, cache, liked, photos, clips=None):
     return {'id': post.id, 'author': _author(app, db, post.author, cache), 'body': post.body, 'tags': post.tags,
             'created_at': _stamp(post.created_at), 'likes': post.like_count, 'liked': post.id in liked,
-            'comments': post.comment_count, 'mine': post.author == me, 'pictures': photos.get(post.id, [])}
+            'comments': post.comment_count, 'mine': post.author == me, 'pictures': photos.get(post.id, []),
+            'video': (clips or {}).get(post.id)}
 
 
 def _posts(authors):
@@ -93,8 +94,9 @@ def feed(app, db, me, payload):
     page = rows[:PAGE]
     liked = set(PostLike.objects.filter(user=me, post__in=page).values_list('post_id', flat=True))
     photos = pictures.views_for('post', page)
+    clips = videos.views_for(page)
     cache = {}
-    return {'items': [_post_view(app, db, p, me, cache, liked, photos) for p in page],
+    return {'items': [_post_view(app, db, p, me, cache, liked, photos, clips) for p in page],
             'next_before': page[-1].id if len(rows) > PAGE else None}
 
 
@@ -102,22 +104,29 @@ def create_post(app, db, me, payload):
     from .models import Post
     _require_published(db, me)
     chosen = pictures.take(app, me, payload.get('pictures'), pictures.MAX_PER_POST)
-    body = _body(payload, POST_LENGTH, bool(chosen))
+    clip = videos.take(app, me, payload.get('video'))
+    if chosen and clip is not None:
+        raise Error(400, '一条动态只能附带图片或一个视频，不能同时附带。')
+    body = _body(payload, POST_LENGTH, bool(chosen) or clip is not None)
     tags = payload.get('tags', [])
     if not isinstance(tags, list) or len(tags) > MAX_TAGS or any(not isinstance(t, str) or not t.strip() or len(t.strip()) > TAG_LENGTH for t in tags):
         raise Error(400, f'最多添加 {MAX_TAGS} 个兴趣标签，每个不超过 {TAG_LENGTH} 字。')
     app.rate(db, 'post:' + me, POSTS_PER_HOUR, 3600)
     post = Post.objects.create(author=me, body=body, tags=[' '.join(t.split()) for t in tags])
     pictures.attach(chosen, post=post)
+    if clip is not None:
+        videos.attach(clip, post)
     post.like_count = post.comment_count = 0
-    return {'post': _post_view(app, db, post, me, {}, set(), {post.id: [pictures.view(p) for p in chosen]})}
+    return {'post': _post_view(app, db, post, me, {}, set(), {post.id: [pictures.view(p) for p in chosen]},
+                               {post.id: videos.view(clip)} if clip is not None else {})}
 
 
 def delete_post(app, db, me, post_id):
-    from .models import Post, SquarePicture
+    from .models import Post, SquarePicture, SquareVideo
     if Post.objects.filter(pk=_number(post_id), author=me, removed=False).update(removed=True) != 1:
         raise Error(404, '帖子不存在，或不是你发布的。')
     pictures.delete(app, SquarePicture.objects.filter(post_id=_number(post_id)))  # pictures go with the post
+    videos.delete(app, SquareVideo.objects.filter(post_id=_number(post_id)))  # and so does the video
     return {'deleted': True}
 
 
@@ -183,10 +192,11 @@ def report_post(app, db, me, post_id, payload):
 
 def remove_post(app, db, post_id, reviewer):
     """Moderator action: hide a post from everyone. The row is kept for the audit trail."""
-    from .models import Post, SquarePicture
+    from .models import Post, SquarePicture, SquareVideo
     if Post.objects.filter(pk=_number(post_id), removed=False).update(removed=True) != 1:
         raise Error(404, '帖子不存在或已删除。')
     pictures.delete(app, SquarePicture.objects.filter(post_id=_number(post_id)))
+    videos.delete(app, SquareVideo.objects.filter(post_id=_number(post_id)))
     app.audit(db, reviewer, 'remove-post', str(post_id))
 
 
@@ -207,6 +217,14 @@ def delete_picture(app, db, picture_id, reviewer):
     if not pictures.delete(app, SquarePicture.objects.filter(pk=str(picture_id)[:36])):
         raise Error(404, '图片不存在或已删除。')
     app.audit(db, reviewer, 'delete-picture', str(picture_id))
+
+
+def delete_video(app, db, video_id, reviewer):
+    """Moderator action: delete the video from a post; the text stays."""
+    from .models import SquareVideo
+    if not videos.delete(app, SquareVideo.objects.filter(pk=str(video_id)[:36])):
+        raise Error(404, '视频不存在或已删除。')
+    app.audit(db, reviewer, 'delete-video', str(video_id))
 
 
 def report_room_message(app, db, me, message_id, payload):
@@ -257,12 +275,15 @@ def say(app, db, me, payload):
 
 def forget(user_ids, app=None):
     """Account deletion: remove everything these accounts wrote, liked or uploaded on the Square."""
-    from .models import Comment, Post, PostLike, RoomMessage, SquarePicture
+    from .models import Comment, Post, PostLike, RoomMessage, SquarePicture, SquareVideo
     owned = SquarePicture.objects.filter(Q(owner__in=user_ids) | Q(post__author__in=user_ids) | Q(room_message__author__in=user_ids))
+    clips = SquareVideo.objects.filter(Q(owner__in=user_ids) | Q(post__author__in=user_ids))
     if app is not None:
         pictures.delete(app, owned)
+        videos.delete(app, clips)
     else:
         owned.delete()  # files are then removed by the hourly orphan sweep
+        clips.delete()
     Post.objects.filter(author__in=user_ids).delete()  # cascades to its likes, comments and report links
     Comment.objects.filter(author__in=user_ids).delete()
     PostLike.objects.filter(user__in=user_ids).delete()
@@ -279,13 +300,35 @@ def trim_room(keep_days, now, app=None):
     old.delete()
 
 
+def _video_route(app, db, me, method, parts, payload):
+    """POST videos (start) -> POST videos/<id>/chunk?offset= (raw) ... -> POST videos/<id>/complete,
+    GET videos/<id> (upload status), DELETE videos/<id> (cancel), GET videos/<id>/file?kind=video|poster."""
+    if parts == ['videos'] and method == 'POST':
+        return videos.start(app, db, me, payload)
+    if len(parts) == 2:
+        if method == 'GET':
+            return videos.status(app, db, me, parts[1])
+        if method == 'DELETE':
+            return videos.cancel(app, db, me, parts[1])
+    if len(parts) == 3:
+        if parts[2] == 'chunk' and method == 'POST':
+            return videos.chunk(app, db, me, parts[1], payload)
+        if parts[2] == 'complete' and method == 'POST':
+            return videos.complete(app, db, me, parts[1], payload)
+        if parts[2] == 'file' and method == 'GET':
+            return videos.serve(app, db, me, parts[1], payload)
+    raise Error(404, '接口不存在。')
+
+
 def dispatch(app, db, me, method, path, payload):
     if not app.eligible(db, me):
         raise Error(403, '请先完成在校核验。')
     parts = path.split('/')[2:]  # after /square
     payload = payload or {}
-    if len(parts) > 3 or any(len(p) > (36 if i == 1 and parts[0] == 'pictures' else 20) for i, p in enumerate(parts)):
+    if len(parts) > 3 or any(len(p) > (36 if i == 1 and parts[0] in ('pictures', 'videos') else 20) for i, p in enumerate(parts)):
         raise Error(404, '接口不存在。')
+    if parts[:1] == ['videos']:
+        return _video_route(app, db, me, method, parts, payload)
     if parts == ['pictures'] and method == 'POST':
         return pictures.upload(app, db, me, payload)
     if len(parts) == 2 and parts[0] == 'pictures' and method == 'GET':

@@ -432,3 +432,14 @@ body::after {
 .nearby-intro ul { margin: 14px 0 22px; padding-left: 20px; color: var(--haze); display: grid; gap: 8px; }
 .nearby-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .nearby-status .outline { min-height: 38px; padding: 6px 14px; font-size: 13px; }
+
+/* Square videos: the player in posts, and the picker with a preview in the composer. */
+.post-video { margin: 12px 0 0; max-width: 520px; border-radius: 12px; overflow: hidden; background: #000; }
+.post-video video { display: block; width: 100%; height: auto; max-height: 520px; }
+.video-picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.video-preview { position: relative; max-width: 260px; border-radius: 12px; overflow: hidden; background: #000; }
+.video-preview video { display: block; width: 100%; max-height: 240px; }
+.video-preview button { position: absolute; top: 6px; right: 6px; min-width: 32px; padding: 2px 8px; }
+.media-pickers { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.upload-progress { margin: 4px 0 0; }
+.upload-progress progress { width: 100%; max-width: 320px; display: block; }

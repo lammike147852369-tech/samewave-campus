@@ -23,7 +23,7 @@ export DEBIAN_FRONTEND=noninteractive
 step "System updates and packages"
 apt-get update -q
 apt-get -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade
-apt-get -y -q install postgresql python3-venv ufw unattended-upgrades curl gnupg \
+apt-get -y -q install postgresql python3-venv ufw unattended-upgrades curl gnupg ffmpeg \
   debian-keyring debian-archive-keyring apt-transport-https
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
@@ -145,8 +145,9 @@ sed -n 's/^\([A-Z_][A-Z_]*\)=.*/  \1/p' "$ENV_FILE"
 
 step "App service (started by the first deploy) and Caddy"
 install -m 644 "$HERE/samewave.service" /etc/systemd/system/samewave.service
+install -m 644 "$HERE/samewave-video.service" /etc/systemd/system/samewave-video.service
 systemctl daemon-reload
-systemctl enable samewave.service >/dev/null
+systemctl enable samewave.service samewave-video.service >/dev/null
 sed -e "s/__REDIRECT_HOSTS__/$REDIRECTS/g" -e "s/__DOMAIN__/$DOMAIN/g" "$HERE/Caddyfile" > /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 systemctl enable caddy >/dev/null

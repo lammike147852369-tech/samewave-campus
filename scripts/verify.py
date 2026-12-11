@@ -12,6 +12,8 @@ def main():
     node = os.environ.get('NODE_BINARY') or shutil.which('node')
     if not node:
         raise SystemExit('Node.js is required for JavaScript syntax verification')
+    if not (shutil.which('ffmpeg') and shutil.which('ffprobe')):
+        raise SystemExit('ffmpeg and ffprobe are required for the Square video tests (macOS: brew install ffmpeg)')
     required = ['每次改动', '测试', '全部通过', 'Git commit', '2026-10-30']
     rules = (ROOT / 'AGENTS.md').read_text()
     for term in required:

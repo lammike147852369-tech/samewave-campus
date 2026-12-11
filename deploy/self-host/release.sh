@@ -36,6 +36,7 @@ switch_to() {  # atomic: a new symlink is renamed over the old one
   ln -sfn "$RELEASES/$1" "$APP_HOME/current.new"
   mv -Tf "$APP_HOME/current.new" "$CURRENT"
   systemctl restart samewave
+  systemctl restart samewave-video  # the video worker runs the same release
 }
 
 healthy() {  # the student page and the admin login must answer 200 through gunicorn's socket
@@ -61,6 +62,10 @@ deploy() {
   local commit="$1" tarball="$2" name previous
   [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "Bad commit id."; exit 1; }
   [ -f "$tarball" ] || { echo "Missing $tarball."; exit 1; }
+  # Square videos need ffmpeg and the video worker (setup.sh installs both on a new server).
+  if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null || ! systemctl cat samewave-video >/dev/null 2>&1; then
+    echo "ffmpeg or the samewave-video service is missing; install ffmpeg and deploy/self-host/samewave-video.service first."; exit 1
+  fi
   name="$(date -u +%Y%m%d-%H%M%S)-$commit"
   previous="$(live_release)"
 
@@ -111,7 +116,7 @@ deploy() {
 
   step "Clean up"
   prune
-  systemctl is-active samewave caddy postgresql
+  systemctl is-active samewave samewave-video caddy postgresql
   free -m | sed -n '1,2p'
 }
 

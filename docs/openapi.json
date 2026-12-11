@@ -2088,7 +2088,7 @@
         ]
       },
       "post": {
-        "summary": "发布动态：{body 1–500 字, tags 最多 3 个}；需已发布资料，每小时最多 10 条；可附带 pictures（最多 4 个已上传图片编号），有图片时正文可为空",
+        "summary": "发布动态：{body 1–500 字, tags 最多 3 个}；需已发布资料，每小时最多 10 条；可附带 pictures（最多 4 个已上传图片编号），有图片时正文可为空；可附带 video（一个已处理好的视频编号），图片与视频不能同时附带",
         "security": [
           {
             "sessionCookie": []
@@ -2153,6 +2153,10 @@
                   "target_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "video": {
+                    "type": "string",
+                    "description": "已处理好（ready）的视频编号；与 pictures 不能同时使用"
                   }
                 }
               }
@@ -3544,6 +3548,450 @@
               "type": "string"
             },
             "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/square/videos": {
+      "post": {
+        "summary": "开始上传广场视频：声明文件大小（最多 50 MiB）；返回 {video, chunk_bytes}。每人最多 2 个未发布的上传、每小时 5 个、每天 15 个；2 小时内未发布即删除；需要服务器安装 ffmpeg，否则 503",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          },
+          "413": {
+            "description": "视频超过 50 MiB"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "size"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 52428800
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/videos/{id}": {
+      "get": {
+        "summary": "读取自己未发布视频的状态：uploading（含 received/size）、processing、ready 或 failed（含 error）",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "视频编号（UUID）"
+          }
+        ]
+      },
+      "delete": {
+        "summary": "取消自己未发布的视频，删除已上传的内容",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "视频编号（UUID）"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ]
+      }
+    },
+    "/square/videos/{id}/chunk": {
+      "post": {
+        "summary": "上传视频的一段（请求体为原始字节，每段最多 4 MiB），offset 必须等于服务器已确认的 received；位置不一致返回 409，客户端读取状态后从 received 继续",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          },
+          "413": {
+            "description": "单段超过 4 MiB"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "视频编号（UUID）"
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "本段在文件中的起始字节"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/videos/{id}/complete": {
+      "post": {
+        "summary": "全部分段上传完成：用 ffprobe 检查真实格式（MP4、MOV、3GP、WebM、Matroska；H.264、HEVC、VP8、VP9、AV1、MPEG-4）、最长 60 秒、不超过 4K；通过则进入后台转码队列（processing），否则状态为 failed 并附原因。后台转为 H.264/AAC MP4（长边最多 1280 像素、每秒最多 30 帧），去除全部元数据（含拍摄地点）并生成封面",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；JSON 响应含 request_id"
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "视频编号（UUID）"
+          },
+          {
+            "in": "header",
+            "name": "X-CSRFToken",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Django CSRF token from GET /config; requires the matching csrftoken cookie."
+          },
+          {
+            "in": "header",
+            "name": "X-Campus-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Student session CSRF token. Legacy P0 adapter uses X-CSRF-Token instead."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/square/videos/{id}/file": {
+      "get": {
+        "summary": "播放广场视频或读取封面：仅限已核验且能看到该帖子的同学，沿用广场的隐藏规则；未发布的上传只有上传者可见。视频支持 Range 请求，每次最多返回 1 MiB（206）",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "视频（video/mp4）或封面（image/jpeg）",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "401": {
+            "description": "未登录或会话失效"
+          },
+          "403": {
+            "description": "不满足权限、CSRF 或核验要求"
+          },
+          "404": {
+            "description": "资源不存在或不可见"
+          },
+          "409": {
+            "description": "版本或状态冲突"
+          },
+          "429": {
+            "description": "请求过快"
+          },
+          "503": {
+            "description": "邮件或产品准入规则尚未配置"
+          },
+          "206": {
+            "description": "视频的一部分（Content-Range）"
+          },
+          "416": {
+            "description": "请求的范围无效"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "视频编号（UUID）"
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "video",
+                "poster"
+              ],
+              "default": "video"
+            },
+            "description": "video 为 MP4，poster 为封面 JPEG"
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "例如 bytes=0-"
           }
         ]
       }

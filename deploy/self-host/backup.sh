@@ -66,7 +66,7 @@ backup() {
   # folder is root-only (700) and the postgres user must not be able to write or read it.
   # shellcheck disable=SC2024
   sudo -u postgres pg_dump -Fc "$DB" > "$LOCAL/$stamp-db.dump"
-  tar -C "$PHOTOS_PARENT" -czf "$LOCAL/$stamp-photos.tar.gz" "$PHOTOS_DIR"
+  tar -C "$PHOTOS_PARENT" --exclude="$PHOTOS_DIR/square-video-incoming" -czf "$LOCAL/$stamp-photos.tar.gz" "$PHOTOS_DIR"
   (cd "$LOCAL" && sha256sum "$stamp-db.dump" "$stamp-photos.tar.gz" > "$stamp-SHA256SUMS")
   chmod 600 "$LOCAL/$stamp"-*
   auth_header

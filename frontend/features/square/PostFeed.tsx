@@ -5,6 +5,8 @@ import {useI18n} from '../../i18n';
 import {Bubble} from '../../components/Bubble';
 import {PictureGrid, PicturePicker} from '../../components/Pictures';
 import {MAX_POST_PICTURES, uploadPicture} from '../../lib/pictures';
+import {VideoPicker, VideoPlayer} from '../../components/Videos';
+import {uploadVideo, type VideoProgress} from '../../lib/videos';
 import {stamp} from './SquareView';
 
 const MAX_TAGS = 3;
@@ -15,6 +17,7 @@ export function PostFeed({ctx, onProfile}: {ctx: AppCtx; onProfile: (id: string)
   const {api, busy, run, notify, me} = ctx;
   const [posts, setPosts] = useState<SquarePost[]>([]), [next, setNext] = useState<number | null>(null), [loaded, setLoaded] = useState(false);
   const [body, setBody] = useState(''), [tags, setTags] = useState<string[]>([]), [files, setFiles] = useState<File[]>([]);
+  const [video, setVideo] = useState<File | null>(null), [progress, setProgress] = useState<VideoProgress | null>(null);
   const [open, setOpen] = useState<Open>(null), [comment, setComment] = useState('');
   const patch = (id: number, change: Partial<SquarePost>) => setPosts(list => list.map(p => p.id === id ? {...p, ...change} : p));
 
@@ -26,9 +29,19 @@ export function PostFeed({ctx, onProfile}: {ctx: AppCtx; onProfile: (id: string)
 
   const publish = () => run(async () => {
     const pictures: string[] = [];
-    for (const file of files) pictures.push((await uploadPicture(api, file, t.pictures.tooBig)).id);
-    const result = await api.request<{post: SquarePost}>('/square/posts', 'POST', {body: body.trim(), tags, ...(pictures.length ? {pictures} : {})});
-    setPosts(list => [result.post, ...list]); setBody(''); setTags([]); setFiles([]); notify(t.square.posted);
+    let clip: string | undefined;
+    try {
+      if (video) clip = (await uploadVideo(api, video, t.videos, setProgress)).id;
+      else for (const file of files) pictures.push((await uploadPicture(api, file, t.pictures.tooBig)).id);
+    } finally {setProgress(null);}
+    try {
+      const result = await api.request<{post: SquarePost}>('/square/posts', 'POST',
+        {body: body.trim(), tags, ...(pictures.length ? {pictures} : {}), ...(clip ? {video: clip} : {})});
+      setPosts(list => [result.post, ...list]); setBody(''); setTags([]); setFiles([]); setVideo(null); notify(t.square.posted);
+    } catch (error) {
+      if (clip) void api.request(`/square/videos/${clip}`, 'DELETE', {}).catch(() => {});  // do not leave an unposted upload behind
+      throw error;
+    }
   });
   const like = (post: SquarePost) => run(async () => {
     const result = await api.request<{liked: boolean; likes: number}>(`/square/posts/${post.id}/like`, 'POST', {like: !post.liked});
@@ -73,15 +86,24 @@ export function PostFeed({ctx, onProfile}: {ctx: AppCtx; onProfile: (id: string)
         return <button type="button" key={tag} className={'tag ' + (selected ? 'selected' : '')} aria-pressed={selected} disabled={!selected && tags.length >= MAX_TAGS}
           onClick={() => setTags(selected ? tags.filter(x => x !== tag) : [...tags, tag])}>{tag}</button>;
       })}</div>}
-      <PicturePicker files={files} onChange={setFiles} max={MAX_POST_PICTURES} disabled={busy}/>
+      <div className="media-pickers">
+        {!video && <PicturePicker files={files} onChange={setFiles} max={MAX_POST_PICTURES} disabled={busy}/>}
+        {!files.length && <VideoPicker file={video} onChange={setVideo} disabled={busy}/>}
+      </div>
       {files.length > 0 && <p className="small">{t.pictures.note}</p>}
+      {video && <p className="small">{t.videos.note}</p>}
+      {progress && <div className="upload-progress small" role="status">
+        {progress.stage === 'uploading' ? t.videos.uploading(progress.percent) : t.videos.processing}
+        {progress.stage === 'uploading' ? <progress max={100} value={progress.percent}/> : <progress/>}
+      </div>}
       <div className="composer-foot"><span className="small">{t.square.composeNote}</span>
-        <button className="primary" type="submit" disabled={busy || (!body.trim() && !files.length)}>{t.square.post}</button></div>
+        <button className="primary" type="submit" disabled={busy || (!body.trim() && !files.length && !video)}>{t.square.post}</button></div>
     </form>
     {posts.map(post => <article className="post" key={post.id} aria-label={t.square.postBy(post.author.nickname || '')}>
       {author(post.author, post.created_at)}
       {post.body && <p className="post-body">{post.body}</p>}
       <PictureGrid pictures={post.pictures || []} label={t.square.postPictures}/>
+      {post.video && <VideoPlayer video={post.video} label={t.videos.postVideo}/>}
       {post.tags.length > 0 && <div className="tags">{post.tags.map(tag => <span className="tag rare" key={tag}>{tag}</span>)}</div>}
       <div className="post-actions">
         <button className={'outline ' + (post.liked ? 'on' : '')} aria-pressed={post.liked} disabled={busy} onClick={() => void like(post)}>{post.liked ? '♥' : '♡'} {post.likes}<span className="sr"> {t.square.likes}</span></button>

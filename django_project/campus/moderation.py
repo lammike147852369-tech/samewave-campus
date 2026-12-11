@@ -14,11 +14,11 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
-from . import pictures, square
+from . import pictures, square, videos
 from .services import Error, get_service
 
 ACTIONS = ('approve-user', 'reject-user', 'ban-user', 'approve-photo', 'reject-photo', 'resolve-report', 'remove-post',
-           'remove-room-message', 'delete-picture')
+           'remove-room-message', 'delete-picture', 'delete-video')
 MEDIA_ID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}')
 
 
@@ -50,7 +50,7 @@ def _person(app, db, user_id):
 @owner_only
 @require_GET
 def queue(request):
-    from .models import PostReport, RoomMessageReport, SquarePicture
+    from .models import PostReport, RoomMessageReport, SquarePicture, SquareVideo
     app = get_service()
     with app.db.transaction() as db:
         verifications = []
@@ -74,6 +74,7 @@ def queue(request):
                      SquarePicture.objects.filter(room_message=message) if message else SquarePicture.objects.none())
             reports.append({'id': row['id'], 'category': row['category'], 'details': details,
                             'post': post, 'message': message, 'pictures': list(shown.order_by('position').values_list('id', flat=True)),
+                            'video': SquareVideo.objects.filter(post=post, status='ready').values_list('id', flat=True).first() if post else None,
                             'target': _person(app, db, row['target']), 'reporter': _person(app, db, row['reporter'])})
         app.audit(db, reviewer_name(request), 'queues.viewed', 'queues')
     import os
@@ -92,9 +93,9 @@ def decide(request):
         return redirect('campus-moderation')
     try:
         app = get_service()
-        if action in ('remove-post', 'remove-room-message', 'delete-picture'):
+        if action in ('remove-post', 'remove-room-message', 'delete-picture', 'delete-video'):
             handler = {'remove-post': square.remove_post, 'remove-room-message': square.remove_room_message,
-                       'delete-picture': square.delete_picture}[action]
+                       'delete-picture': square.delete_picture, 'delete-video': square.delete_video}[action]
             with app.db.transaction() as db:
                 handler(app, db, target, reviewer_name(request))
         else:
@@ -144,3 +145,35 @@ def picture(request, picture_id):
     response['X-Content-Type-Options'] = 'nosniff'
     return response
 
+
+
+@owner_only
+@require_GET
+def video(request, video_id):
+    """Shows a Square video (or its poster with ?kind=poster) that is part of a report. Never public."""
+    from .models import SquareVideo
+    kind = request.GET.get('kind', 'video')
+    if not MEDIA_ID.fullmatch(video_id) or kind not in ('video', 'poster'):
+        raise Http404
+    app = get_service()
+    video_store, poster_store = videos.stores(app)
+    with app.db.transaction() as db:
+        if not SquareVideo.objects.filter(pk=video_id, status='ready').exists():
+            raise Http404
+        if kind == 'poster':
+            data = poster_store.get(video_id)
+            if data is None:
+                raise Http404
+            response = HttpResponse(data, content_type='image/jpeg')
+        else:
+            opened = video_store.open(video_id)
+            if opened is None:
+                raise Http404
+            from .api import _video_response
+            response = _video_response({'_size': opened[0], '_stream': opened[1], '_type': 'video/mp4',
+                                        '_range': request.headers.get('Range', ''), '_cache': 'private, no-store'})
+        first_byte = request.headers.get('Range', '').partition('=')[2].split('-')[0]
+        if kind == 'video' and first_byte in ('', '0'):
+            app.audit(db, reviewer_name(request), 'video.reviewed', video_id)  # once per viewing (first range only)
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
