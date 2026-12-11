@@ -6,7 +6,7 @@ import {I18nProvider} from '../i18n';
 import {ApiError, CampusApi, Me, NearbyPerson} from '../lib/api';
 import {UPDATE_EVERY_MS} from '../features/nearby/NearbyView';
 
-const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: null}, media: [], csrf: 'session-test'};
+const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: 4102444800}, media: [], csrf: 'session-test'};
 const amir: NearbyPerson = {id: 'a', nickname: 'Amir', age: 22, interests: ['观鸟'], photos: [], distance: 'within_500m', shared_interests: ['观鸟'], liked: false};
 const sofia: NearbyPerson = {id: 's', nickname: 'Sofia', age: 20, interests: ['阅读'], photos: [], distance: 'within_2km', shared_interests: [], liked: false};
 let enabled: boolean, outside: boolean, tooSoon: boolean;
@@ -22,6 +22,8 @@ beforeEach(() => {
     if (path === '/config') return {development: true, mail_mode: 'development', minimum_age: '18', verification_policy_configured: true, django_csrf: 'test'};
     if (path === '/me') return me;
     if (path === '/profiles') return {items: [], next_cursor: null};
+    if (path === '/matches/suggestions') return {items: []};  // Discover opens on For you first
+    if (path === '/matches') return {items: []};
     if (path === '/nearby') return state();
     if (path === '/nearby/presence' && method === 'POST') {if (tooSoon) throw new ApiError('请求太频繁，请稍后再试。', 429); if (outside) return {status: {enabled: false, expires_at: null}, items: [], outside_campus: true}; enabled = true; return state();}
     if (path === '/nearby/presence' && method === 'DELETE') {enabled = false; return state();}
@@ -58,9 +60,9 @@ it('turns on after one position fix and lists classmates by rough range only', a
   expect(within(card).getByText('你们都喜欢：')).toBeVisible();
   expect(within(screen.getByRole('heading', {name: /Sofia/}).closest('article')!).getByText('2 公里内')).toBeVisible();
   expect(document.body.textContent).not.toMatch(/2\.9451|101\.8742/);  // coordinates are never displayed
-  await user.click(within(card).getByRole('button', {name: '喜欢 ♡'}));
+  await user.click(within(card).getByRole('button', {name: '关注 +'}));
   expect(request).toHaveBeenCalledWith('/likes', 'POST', {target_id: 'a'});
-  expect(await within(card).findByRole('button', {name: /已喜欢/})).toBeVisible();
+  expect(await within(card).findByRole('button', {name: /已关注/})).toBeVisible();
   await user.click(screen.getByRole('button', {name: '关闭'}));
   expect(request).toHaveBeenCalledWith('/nearby/presence', 'DELETE', {});
   expect(await screen.findByText('已关闭附近，你的位置已删除。')).toBeVisible();

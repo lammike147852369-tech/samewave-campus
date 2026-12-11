@@ -7,7 +7,7 @@ import {zh} from '../i18n/zh';
 import {en} from '../i18n/en';
 import {ApiError, CampusApi, Me} from '../lib/api';
 
-const me: Me = {user_information_exists: true, user: {id: 'test-user', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, zodiac: '天秤座', zodiac_visible: true, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'draft', verification: {status: 'unsubmitted', expires: null}, media: [], csrf: 'session-test'};
+const me: Me = {user_information_exists: true, user: {id: 'test-user', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, zodiac: '天秤座', zodiac_visible: true, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'draft', verification: {status: 'approved', expires: 4102444800}, media: [], csrf: 'session-test'};
 let loggedIn = false, domains: string[] = [];
 const request = vi.spyOn(CampusApi.prototype, 'request');
 beforeEach(() => {

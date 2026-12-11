@@ -106,6 +106,28 @@ class MatchingTest(StudentApiFixture, TestCase):
         self.assertEqual((a.matched(), b.matched()), ([], []))
         self.assertFalse(a.suggested()[0]['liked'])
 
+    def test_follow_anyone_from_a_profile_privately_and_mutual_follow_opens_chat(self):
+        """2026-12-11: follow replaced like and works from any profile, not only suggestions."""
+        a, b = Student(self, 'a', ['桌游']), Student(self, 'b', ['绘画'])
+        before = a.call('/profiles/' + b.id).json()
+        self.assertEqual((before['following'], before['mutual']), (False, False))
+        self.assertEqual(a.call('/likes', 'POST', {'target_id': b.id}).json()['matched'], False)
+        self.assertEqual({k: a.call('/profiles/' + b.id).json()[k] for k in ('following', 'mutual')},
+                         {'following': True, 'mutual': False})
+        b_view = b.call('/profiles/' + a.id).json()  # b cannot tell that a follows them
+        self.assertEqual((b_view['following'], b_view['mutual']), (False, False))
+        self.assertEqual([(p['id'], p['following'], p['mutual']) for p in b.call('/profiles').json()['items']],
+                         [(a.id, False, False)])
+        self.assertEqual(b.call('/likes', 'POST', {'target_id': a.id}).json()['matched'], True)
+        for viewer, other in ((a, b), (b, a)):
+            state = viewer.call('/profiles/' + other.id).json()
+            self.assertEqual((state['following'], state['mutual']), (True, True))
+        self.assertEqual((a.matched(), b.matched()), (['b'], ['a']))
+        self.assertEqual([c['peer']['id'] for c in a.call('/chats').json()['items']], [b.id])  # chat is open
+        self.assertEqual(a.call('/likes/' + b.id, 'DELETE').status_code, 200)  # unfollow ends the chat
+        self.assertEqual(a.call('/chats').json()['items'], [])
+        self.assertEqual(b.call('/profiles/' + a.id).json()['mutual'], False)
+
     def test_likes_need_login_csrf_verification_and_a_published_visible_target(self):
         a, b = Student(self, 'a', ['桌游']), Student(self, 'b', ['桌游'])
         draft = Student(self, 'draft', ['桌游'], publish=False)

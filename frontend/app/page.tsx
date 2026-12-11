@@ -5,10 +5,11 @@ import type {AppCtx} from '../lib/app';
 import {useI18n} from '../i18n';
 import {Shell, type Page} from '../components/Shell';
 import {LoginView} from '../features/auth/LoginView';
+import {WaitingView} from '../features/auth/WaitingView';
+import {isApproved} from '../lib/verification';
 import {ProfileEditor} from '../features/profile/ProfileEditor';
 import {useProfileDraft} from '../features/profile/useProfileDraft';
-import {DiscoverView} from '../features/discover/DiscoverView';
-import {MatchView} from '../features/match/MatchView';
+import {DiscoverView, type DiscoverTab} from '../features/discover/DiscoverView';
 import {ChatView} from '../features/chat/ChatView';
 import {SquareView} from '../features/square/SquareView';
 import {EventsView} from '../features/events/EventsView';
@@ -25,7 +26,7 @@ export default function CampusPage() {
   const [people, setPeople] = useState<PublicProfile[]>([]), [cursor, setCursor] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]), [matches, setMatches] = useState<Suggestion[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]), [chatPeer, setChatPeer] = useState<string | null>(null);
-  const [eventToOpen, setEventToOpen] = useState<number | null>(null);
+  const [eventToOpen, setEventToOpen] = useState<number | null>(null), [discoverTab, setDiscoverTab] = useState<DiscoverTab>('match');
   const [modal, setModal] = useState<Modal>(null), [receipt, setReceipt] = useState('');
   const draft = useProfileDraft();
   const busyRef = useRef(false);
@@ -58,20 +59,25 @@ export default function CampusPage() {
   async function loadMatch() {
     const suggested = await api.request<{items: Suggestion[]}>('/matches/suggestions');
     const mutual = await api.request<{items: Suggestion[]}>('/matches');
-    setSuggestions(suggested.items); setMatches(mutual.items); setPage('match');
+    setSuggestions(suggested.items); setMatches(mutual.items);
   }
   async function loadChats() {setConversations((await api.request<{items: Conversation[]}>('/chats')).items);}
   async function openChat(peer: string | null) {await loadChats(); setChatPeer(peer); setPage('chat');}
-  async function like(person: Suggestion, wanted: boolean) {
+  // "Follow" (2026-12-11) is stored as the old like: a mutual follow opens a private chat.
+  async function like(person: PublicProfile, wanted: boolean) {
     const result = wanted ? await api.request<{matched: boolean}>('/likes', 'POST', {target_id: person.id})
       : await api.request<{matched: boolean}>('/likes/' + encodeURIComponent(person.id), 'DELETE', {});
+    const state = {following: wanted, mutual: wanted && result.matched};
+    setPeople(list => list.map(p => p.id === person.id ? {...p, ...state} : p));
+    setModal(open => open?.kind === 'profile' && open.person.id === person.id ? {...open, person: {...open.person, ...state}} : open);
     await loadMatch();
     notify(!wanted ? t.match.likeRemoved : result.matched ? t.match.matched(person.nickname || '') : t.match.likeSent);
   }
+  const openProfile = (id: string) => void run(async () => setModal({kind: 'profile', person: await api.request<PublicProfile>('/profiles/' + id)}));
   function navigate(target: Page) {
     if (!me) {setPage('profile'); notify(t.loginFirst); return;}
-    if (target === 'discover') {void run(() => discover()); return;}
-    if (target === 'match') {void run(() => loadMatch()); return;}
+    if (!isApproved(me)) {setPage('profile'); notify(t.waiting.first); return;}  // sign in, wait for approval, then everything opens
+    if (target === 'discover') {void run(async () => {await loadMatch(); await discover();}); return;}  // For you opens first
     if (target === 'chat') {void run(() => openChat(null)); return;}
     setPage(target);
   }
@@ -83,17 +89,17 @@ export default function CampusPage() {
     <button className="primary" disabled={busy} onClick={() => void run(async () => {await bootstrap(); notify(t.reconnected);})}>{t.reconnect}</button></div>;
   else if (receipt) view = <ReceiptView ctx={ctx} receipt={receipt} onBack={() => setReceipt('')}/>;
   else if (!me) view = <LoginView ctx={ctx} onLoggedIn={() => setPage('profile')}/>;
+  else if (!isApproved(me)) view = <WaitingView ctx={ctx} onApproved={() => setPage('profile')} onDelete={() => setModal({kind: 'delete'})}/>;
   else if (page === 'profile') view = <ProfileEditor ctx={ctx} draft={draft} onDelete={() => setModal({kind: 'delete'})}/>;
-  else if (page === 'discover') view = <DiscoverView ctx={ctx} people={people} hasMore={!!cursor} busy={busy}
+  else if (page === 'discover') view = <DiscoverView ctx={ctx} people={people} hasMore={!!cursor} busy={busy} tab={discoverTab} onTab={setDiscoverTab}
     onRefresh={() => void run(() => discover())} onMore={() => void run(() => discover(true))}
-    onOpen={p => void run(async () => setModal({kind: 'profile', person: await api.request<PublicProfile>('/profiles/' + p.id)}))}/>;
-  else if (page === 'match') view = <MatchView suggestions={suggestions} matches={matches} busy={busy} myName={me.profile.nickname}
-    onRefresh={() => void run(() => loadMatch())} onLike={(p, wanted) => void run(() => like(p, wanted))} onMessage={p => void run(() => openChat(p.id))}
-    onOpen={p => void run(async () => setModal({kind: 'profile', person: await api.request<PublicProfile>('/profiles/' + p.id)}))}/>;
-  else if (page === 'square') view = <SquareView ctx={ctx} onProfile={id => void run(async () => setModal({kind: 'profile', person: await api.request<PublicProfile>('/profiles/' + id)}))}/>;
+    suggestions={suggestions} matches={matches} onMatchRefresh={() => void run(() => loadMatch())}
+    onLike={(p, wanted) => void run(() => like(p, wanted))} onMessage={p => void run(() => openChat(p.id))}
+    onOpen={p => openProfile(p.id)}/>;
+  else if (page === 'square') view = <SquareView ctx={ctx} onProfile={id => openProfile(id)}/>;
   else if (page === 'chat') view = <ChatView ctx={ctx} conversations={conversations} openPeer={chatPeer} onOpenPeer={setChatPeer} onReload={loadChats} onOpenEvent={id => {setEventToOpen(id); setPage('events');}}
-    onProfile={id => void run(async () => setModal({kind: 'profile', person: await api.request<PublicProfile>('/profiles/' + id)}))}/>;
-  else view = <EventsView ctx={ctx} openId={eventToOpen} onOpened={() => setEventToOpen(null)} onProfile={id => void run(async () => setModal({kind: 'profile', person: await api.request<PublicProfile>('/profiles/' + id)}))}/>;
+    onProfile={id => openProfile(id)}/>;
+  else view = <EventsView ctx={ctx} openId={eventToOpen} onOpened={() => setEventToOpen(null)} onProfile={id => openProfile(id)}/>;
 
   return <>
     <Shell page={page} me={me} config={config} busy={busy} message={message} error={error} onNavigate={navigate}
@@ -102,8 +108,9 @@ export default function CampusPage() {
     </Shell>
     <ModalLayer modal={modal} busy={busy} busyRef={busyRef} onClose={() => setModal(null)}
       onReportForm={person => setModal({kind: 'report', person})}
+      onFollow={(person, wanted) => void run(() => like(person, wanted))} onMessage={person => void run(async () => {setModal(null); await openChat(person.id);})}
       onDelete={() => void run(async () => {const result = await api.request<{receipt: string}>('/me', 'DELETE', {}); clearAccount(); setReceipt(result.receipt); notify(t.modal.deleteAccepted);})}
-      onBlock={person => void run(async () => {await api.request('/blocks', 'POST', {target_id: person.id}); setModal(null); if (page === 'square' || page === 'events') {/* these pages reload themselves when reopened */} else if (page === 'chat') await openChat(null); else await (page === 'match' ? loadMatch() : discover()); notify(t.modal.blocked);})}
+      onBlock={person => void run(async () => {await api.request('/blocks', 'POST', {target_id: person.id}); setModal(null); if (page === 'square' || page === 'events') {/* these pages reload themselves when reopened */} else if (page === 'chat') await openChat(null); else {await loadMatch(); await discover();} notify(t.modal.blocked);})}
       onReport={(person, category, details) => void run(async () => {await api.request('/reports', 'POST', {target_id: person.id, category, details}); setModal(null); notify(t.modal.reported);})}/>
   </>;
 }

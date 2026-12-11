@@ -5,7 +5,7 @@ import CampusPage from '../app/page';
 import {I18nProvider} from '../i18n';
 import {ApiError, CampusApi, ChatMessage, Me} from '../lib/api';
 
-const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: null}, media: [], csrf: 'session-test'};
+const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: 4102444800}, media: [], csrf: 'session-test'};
 const peer = {id: 'a', nickname: 'Amir', photos: []};
 let messages: ChatMessage[], myShared: string[], peerContacts: Record<string, string>, ended: boolean, hasMatch: boolean;
 const request = vi.spyOn(CampusApi.prototype, 'request');
@@ -24,6 +24,7 @@ beforeEach(() => {
     if (path === '/chats/a/messages') {const message = {id: messages.length + 1, mine: true, body: (data as {body: string}).body, created_at: 1800000100}; messages = [...messages, message]; return {message};}
     if (path === '/chats/a/contact') {const d = data as {channel: string; share: boolean}; myShared = d.share ? [...myShared, d.channel] : myShared.filter(c => c !== d.channel); return {my_shared: myShared};}
     if (path === '/matches/suggestions') return {items: []};
+    if (path === '/profiles') return {items: [], next_cursor: null};
     if (path === '/matches') return {items: [{...peer, age: 22, interests: ['观鸟'], shared_interests: ['观鸟']}]};
     throw new Error('Unexpected API request: ' + method + ' ' + path);
   });
@@ -104,12 +105,13 @@ it('returns to the list with an explanation when the match has ended', async () 
   expect(await screen.findByRole('alert')).toHaveTextContent('这段对话已结束');
   expect(screen.queryByRole('log')).not.toBeInTheDocument();
   expect(await screen.findByText('还没有可以聊天的人。')).toBeVisible();
+  expect(screen.getByText(/在资料卡、广场或“发现同频”里关注同学/)).toBeVisible();  // points to every place you can follow from
 });
 it('opens the chat straight from a mutual match, in English too', async () => {
   const user = userEvent.setup(); render(<I18nProvider><CampusPage/></I18nProvider>);
   await screen.findByLabelText('昵称');
   await user.click(screen.getByRole('button', {name: 'Switch to English'}));
-  await user.click(screen.getByRole('button', {name: 'Match'}));
+  await user.click(screen.getByRole('button', {name: 'Discover'}));
   await user.click(await screen.findByRole('button', {name: 'Message'}));
   expect(await screen.findByRole('region', {name: 'Conversation with Amir'})).toBeVisible();
   expect(screen.getByLabelText('Type a message')).toBeVisible();

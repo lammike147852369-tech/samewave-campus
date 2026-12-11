@@ -2,8 +2,9 @@ import type {Config, Me} from '../lib/api';
 import {useI18n} from '../i18n';
 import {Icon, Logo} from './icons';
 
-export type Page = 'square' | 'discover' | 'match' | 'events' | 'chat' | 'profile';
-const ORDER: Page[] = ['square', 'discover', 'match', 'events', 'chat', 'profile'];
+export type Page = 'square' | 'discover' | 'events' | 'chat' | 'profile';
+// Match lives inside Discover as its first sub-tab (owner-confirmed 2026-12-11).
+const ORDER: Page[] = ['square', 'discover', 'events', 'chat', 'profile'];
 type Props = {
   page: Page; me: Me | null; config: Config | null; busy: boolean;
   message: string; error: boolean;

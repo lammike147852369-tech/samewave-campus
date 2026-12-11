@@ -5,7 +5,7 @@ import CampusPage from '../app/page';
 import {I18nProvider} from '../i18n';
 import {ApiError, CampusApi, Me, RoomLine, SquareComment, SquarePost} from '../lib/api';
 
-const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟', '咖啡', '桌游', '徒步']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: null}, media: [], csrf: 'session-test'};
+const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['观鸟', '咖啡', '桌游', '徒步']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: 4102444800}, media: [], csrf: 'session-test'};
 const amir = {id: 'a', nickname: 'Amir', photos: []}, self = {id: 'me', nickname: '小林', photos: []};
 let posts: SquarePost[], comments: SquareComment[], room: RoomLine[], eligible: boolean;
 const request = vi.spyOn(CampusApi.prototype, 'request');

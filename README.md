@@ -15,11 +15,12 @@ Many students find it hard to talk to strangers, and social media can make in-pe
 
 ## Features
 
-- **School-email sign-in.** Students log in with a one-time code sent to their school mailbox. You can restrict sign-up to your campus domain. Student accounts are separate from admin accounts.
-- **Profiles with privacy by default.** Profiles hold a nickname, age, major, year, bio and up to 20 interest tags. The country and star-sign fields can be hidden. Private fields (student ID, WhatsApp, Instagram) are encrypted at rest and never appear on public cards.
+- **School-email sign-in, then approval.** Students log in with just their school email and a one-time code; you can restrict sign-up to your campus domain. Each new account waits on a "waiting for approval" page until an admin approves the email in the review queue, and only then fills in a profile. Student accounts are separate from admin accounts.
+- **Profiles with privacy by default.** Only a nickname and an age are required. Profiles can also hold a major, year, bio and up to 20 interest tags. The country and star-sign fields can be hidden. Optional private fields (student ID, WhatsApp, Instagram) are encrypted at rest and never appear on public cards.
 - **Verification and moderation.** An owner-only review queue lets admins approve students and photos, handle reports, remove posts and ban users. Every decision goes into an audit log.
-- **Interest matching.** Students are ranked by shared tags. Likes are private, and a mutual like becomes a match.
-- **Private chat.** Matched students can chat and choose to share contact details.
+- **Interest matching.** Shown as the "For you" tab inside Discover, next to "Everyone" and "Nearby". Students are ranked by shared tags.
+- **Follow.** Follow a classmate from any profile: a Square post author, Discover, or an event attendee. Follows are private until mutual, and a mutual follow opens a private chat.
+- **Private chat.** Students who follow each other can chat and choose to share contact details.
 - **Campus Square.** A public feed for posts, likes and comments, plus a campus-wide chat room. Posts can carry pictures; the server re-encodes them and strips all metadata, including GPS.
 - **Square videos.** A post can carry one video (or pictures, not both), up to 60 seconds and 50 MB. Videos upload in 4 MB pieces that resume after a dropped connection. A background worker re-encodes them to H.264 MP4 (at most 1280 px and 30 fps) and strips all metadata, including the place they were filmed.
 - **Events and meetups.** Students can host board games, dinners or walks, set a group size and chat with members.
@@ -85,7 +86,7 @@ Prerequisites: **Python 3.12**, **Node.js 20.9+**, **pnpm** (`corepack enable`) 
    ```
    - Student app: http://127.0.0.1:8000/
    - Admin: http://127.0.0.1:8000/admin/
-6. **Log in as a test student.** Use a fictional address such as `alice@example.test`. In development mode, no email is sent. Read the code from the local test mailbox:
+6. **Log in as a test student.** Use a fictional address such as `alice@example.test`. In development mode, no email is sent. Read the code from the local test mailbox, then approve the new account at http://127.0.0.1:8000/admin/moderation/ (needs `VERIFICATION_POLICY` set) so its profile opens:
    ```sh
    python django_project/manage.py campus_operator mailbox
    ```

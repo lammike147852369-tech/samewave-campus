@@ -5,7 +5,7 @@ import CampusPage from '../app/page';
 import {I18nProvider} from '../i18n';
 import {CampusApi, CampusEvent, Me} from '../lib/api';
 
-const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['桌游']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: null}, media: [], csrf: 'session-test'};
+const me: Me = {user_information_exists: true, user: {id: 'me', email: 'student@example.test', campus: 'unm'}, profile: {nickname: '小林', age: 21, interests: ['桌游']}, private: {student_id: 'TEST1', whatsapp: '+60123456789', instagram: 'student_test'}, version: 1, visibility: 'published', verification: {status: 'approved', expires: 4102444800}, media: [], csrf: 'session-test'};
 const amir = {id: 'a', nickname: 'Amir', photos: []}, self = {id: 'me', nickname: '小林', photos: []};
 const base: CampusEvent = {id: 1, title: '周五桌游局', kind: 'boardgame', description: '新手友好', place: '图书馆一楼', starts_at: 1900000000, capacity: 4, going: 1, full: false, joined: false, mine: false, host: amir};
 let events: CampusEvent[];
@@ -107,9 +107,9 @@ it('explains why an event may suit me: a shared interest, or someone I matched w
   await openEvents();
   const card = await screen.findByRole('article', {name: '周五桌游局'});
   expect(within(card).getByText('和你的兴趣相同：桌游')).toBeVisible();
-  expect(within(card).getByText('你喜欢的人也会去：Mei')).toBeVisible();
+  expect(within(card).getByText('和你互相关注的人也会去：Mei')).toBeVisible();
   expect(within(card).getByText('卡坦岛')).not.toHaveClass('rare');
   const plain = screen.getByRole('article', {name: '普通活动'});
   expect(within(plain).queryByText(/和你的兴趣相同/)).not.toBeInTheDocument();
-  expect(within(plain).queryByText(/你喜欢的人也会去/)).not.toBeInTheDocument();
+  expect(within(plain).queryByText(/和你互相关注的人也会去/)).not.toBeInTheDocument();
 });

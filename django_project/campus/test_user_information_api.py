@@ -82,7 +82,7 @@ class NativeUserInformationApiTest(StudentApiFixture, TestCase):
 
     def test_validation_and_failed_orm_write_roll_back_legacy_profile_and_verification(self):
         self.login()
-        for changes in ({'private':{}},{'profile':{'nickname':'缺少年龄'}},
+        for changes in ({'profile':{'nickname':'缺少年龄'}},
                         {'private':{'student_id':'x','whatsapp':'bad','instagram':'ok'}},
                         {'profile':{'nickname':'x','age':True}},
                         {'profile':{'nickname':'x','age':21,'interests':['x']*21}}):
@@ -94,7 +94,7 @@ class NativeUserInformationApiTest(StudentApiFixture, TestCase):
         self.assertEqual(me['version'],0)
         self.assertEqual(me['profile'],{})
         self.assertEqual(me['private'],{})
-        self.assertEqual(me['verification']['status'],'unsubmitted')
+        self.assertEqual(me['verification']['status'],'pending')  # signing in queued it; the failed saves changed nothing
         self.assertEqual(UserInformation.objects.count(),0)
         self.create_info()
         with patch.object(UserInformation,'save',side_effect=ValidationError('injected failure')):
@@ -118,14 +118,24 @@ class NativeUserInformationApiTest(StudentApiFixture, TestCase):
         self.app.cleanup()
         self.assertEqual(self.request('/me/user-information').status_code,401)
 
-    def test_changed_student_id_revokes_verification_and_preserves_version(self):
+    def test_changed_student_id_keeps_verification_and_preserves_version(self):
+        # Since 2026-12-10 the owner approves the school email before the profile, so a
+        # changed student ID leaves the verification status as it was.
         self.login();self.create_info()
-        self.assertEqual(self.request('/me/verification','POST').status_code,200)
         data=self.request('/me').json()
+        self.assertEqual(data['verification']['status'],'pending')
         response=self.request('/me/user-information','PATCH',{'version':data['version'],'private':{'student_id':'NATIVE-NEW'}})
         self.assertEqual(response.status_code,200)
-        self.assertEqual(response.json()['verification']['status'],'unsubmitted')
+        self.assertEqual(response.json()['verification']['status'],'pending')
         self.assertEqual(UserInformation.objects.get().version,response.json()['version'])
+
+    def test_first_save_needs_only_a_nickname_and_an_age(self):
+        self.login()
+        response=self.request('/me/user-information','POST',self.payload(private={}))
+        self.assertEqual(response.status_code,201,response.content)
+        info=UserInformation.objects.get()
+        self.assertEqual((info.nickname,info.age,info.student_id,info.whatsapp,info.instagram),('原生表同学',21,'','',''))
+        self.assertEqual(response.json()['private'],{})
 
 
 @skipUnless(connection.vendor == 'sqlite', 'import_student_data only migrates the local SQLite database')

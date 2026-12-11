@@ -78,7 +78,7 @@ def like(app, db, me, payload):
     if target == me or not isinstance(target, str) or not app.visible(db, me, target):
         raise Error(404, '资料不存在或不可见。')
     if not _own(db, me)[1]:
-        raise Error(409, '请先发布自己的资料，再向别人表示喜欢。')
+        raise Error(409, '请先发布自己的资料，再关注别人。')
     app.rate(db, 'like:' + me, LIKES_PER_HOUR, 3600)
     _, created = Like.objects.get_or_create(from_user=me, to_user=target)
     matched = Like.objects.filter(from_user=target, to_user=me).exists()
@@ -113,6 +113,19 @@ def mutual_ids(me):
     from .models import Like
     sent = set(Like.objects.filter(from_user=me).values_list('to_user', flat=True))
     return set(Like.objects.filter(to_user=me, from_user__in=sent).values_list('from_user', flat=True))
+
+
+def follow_state(me, user_ids):
+    """For each id: whether `me` follows them, and whether the follow is mutual.
+
+    Follows are private (owner decision 2026-12-11): someone who follows `me` is never
+    revealed unless `me` follows them back, so `mutual` is only true when both follow.
+    A follow is stored as a Like; the old name is kept so existing matches carry over."""
+    from .models import Like
+    ids = [i for i in user_ids if isinstance(i, str)]
+    following = set(Like.objects.filter(from_user=me, to_user__in=ids).values_list('to_user', flat=True))
+    back = set(Like.objects.filter(to_user=me, from_user__in=following).values_list('from_user', flat=True))
+    return {i: {'following': i in following, 'mutual': i in back} for i in ids}
 
 
 def forget(user_ids):

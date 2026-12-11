@@ -75,6 +75,18 @@ class ModerationTest(StudentApiFixture, TestCase):
         self.assertEqual(self.actions('approve-user'), [user])
         self.assertNotIn('TEST-001', self.admin.get('/admin/moderation/').content.decode())
 
+    def test_a_new_account_waits_in_the_queue_with_only_its_email(self):
+        # Sign in first, approval second, profile last (owner-confirmed 2026-12-10).
+        self.login('newcomer@example.test')
+        user = self.request('/me').json()['user']['id']
+        page = self.admin.get('/admin/moderation/').content.decode()
+        self.assertIn('newcomer@example.test', page)
+        self.assertIn(user, page)
+        with patch.dict(os.environ, POLICY):
+            self.assertEqual(self.decide('approve-user', user).status_code, 302)
+            self.assertEqual(self.request('/me').json()['verification']['status'], 'approved')
+        self.assertNotIn('newcomer@example.test', self.admin.get('/admin/moderation/').content.decode())
+
     def test_photo_is_shown_only_to_the_owner_and_can_be_approved_or_rejected(self):
         self.student()
         ids = []

@@ -74,8 +74,10 @@ class DjangoCampus(Campus):
                     profile, private = payload.get('profile', {}), payload.get('private', {})
                     if not isinstance(profile, dict) or not isinstance(private, dict):
                         raise Error(400, '资料格式无效。')
-                    if not profile.get('nickname') or type(profile.get('age')) is not int or not all(private.get(k) for k in PRIVATE_FIELDS):
-                        raise Error(400, '请填写昵称、年龄、学生 ID、WhatsApp 和 Instagram。')
+                    # Only a nickname and an age are required (2026-12-10); student ID, WhatsApp and
+                    # Instagram are optional and stay private.
+                    if not profile.get('nickname') or type(profile.get('age')) is not int:
+                        raise Error(400, '请填写昵称和年龄。')
                 return super().dispatch('PATCH', '/me/profile', payload, token, csrf, ip)
             if path in ('/matches', '/matches/suggestions', '/likes') or path.startswith('/likes/'):
                 session = self.session(db, token, csrf, method != 'GET')
@@ -99,6 +101,14 @@ class DjangoCampus(Campus):
             if method != 'GET':
                 actor = self.session(db, token, csrf, True)['user_id']
             result = super().dispatch(method, path, payload, token, csrf, ip)
+            if method == 'GET' and (path == '/profiles' or path.startswith('/profiles/')):
+                # Each profile says whether the viewer follows it (2026-12-11), so a follow
+                # button can be shown wherever a profile appears.
+                viewer = self.session(db, token, csrf, False)['user_id']
+                people = result.get('items', []) if path == '/profiles' else [result]
+                state = matching.follow_state(viewer, [person.get('id') for person in people])
+                for person in people:
+                    person.update(state.get(person.get('id'), {'following': False, 'mutual': False}))
             if actor and method == 'POST' and path == '/blocks':
                 matching.forget_pair(actor, payload['target_id'])
                 chat.unshare_pair(actor, payload['target_id'])
