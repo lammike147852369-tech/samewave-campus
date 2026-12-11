@@ -5,7 +5,7 @@ export const en: Dict = {
   brandAria: 'SameWave Campus home',
   campusPill: 'University of Nottingham · Malaysia',
   navAria: 'Main navigation',
-  nav: {square: 'Square', discover: 'Discover', match: 'Match', events: 'Events', chat: 'Chat', profile: 'My profile', login: 'Sign up / Log in'},
+  nav: {square: 'Square', discover: 'Discover', events: 'Events', chat: 'Chat', profile: 'My profile', login: 'Sign up / Log in'},
   sidebarStrong: "You don't have to be on everyone's wavelength.",
   sidebarNote: 'Start with one shared interest, a coffee, or a board game.',
   devLabel: 'Local development build · data stays on this machine',
@@ -97,7 +97,7 @@ export const en: Dict = {
   discover: {
     titleBefore: 'Find your ', titleHighlight: 'wavelength', titleAfter: ' on campus.',
     subtitle: 'Real, published profiles of verified students on your campus. No AI ranking yet.',
-    tabs: {all: 'Everyone', nearby: 'Nearby'},
+    tabs: {match: 'For you', all: 'Everyone', nearby: 'Nearby'},
     refresh: 'Refresh', search: 'Search loaded profiles by nickname or interest', searchPlaceholder: 'Try board games, birdwatching…',
     emptyTitle: 'Good connections take a little time.', emptyText: 'No profiles to show yet. Keep building yours and check back later.',
     more: 'Load more',
@@ -120,7 +120,7 @@ export const en: Dict = {
   chat: {
     listTitle: 'Chat', subtitle: 'Only classmates you have matched with appear here.',
     you: 'You: ', sayHello: 'Say hello', unread: (n: number) => `${n} unread`,
-    emptyTitle: 'Nobody to chat with yet.', emptyText: 'Like someone on the Match page. When they like you back, you can chat here.',
+    emptyTitle: 'Nobody to chat with yet.', emptyText: 'Like someone in Discover → For you. When they like you back, you can chat here.',
     with: (name: string) => `Conversation with ${name}`, loading: 'Opening conversation…', back: 'Back to chats', profile: 'View profile',
     messages: 'Messages', first: 'You like each other. Start with something you both enjoy.',
     inputLabel: 'Type a message', placeholder: 'Say something…', send: 'Send',

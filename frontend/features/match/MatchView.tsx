@@ -7,7 +7,7 @@ type Props = {
   suggestions: Suggestion[]; matches: Suggestion[]; busy: boolean; myName?: string;
   onRefresh: () => void; onOpen: (person: Suggestion) => void; onLike: (person: Suggestion, like: boolean) => void; onMessage: (person: Suggestion) => void;
 };
-/** Interest matching. The server ranks people by shared interests; nothing here is AI. */
+/** Interest matching, shown as Discover's first sub-tab. The server ranks people by shared interests; nothing here is AI. */
 export function MatchView({suggestions, matches, busy, myName, onRefresh, onOpen, onLike, onMessage}: Props) {
   const {t} = useI18n();
   const reason = (person: Suggestion) => person.shared_interests.length
@@ -16,14 +16,8 @@ export function MatchView({suggestions, matches, busy, myName, onRefresh, onOpen
         {!!person.rare_shared_interests?.length && <span className="small"> {t.match.rare}</span>}</p>
     : <p className="match-reason small">{t.match.noneShared}</p>;
   return <>
-    <div className="page-heading">
-      <div>
-        <p className="eyebrow">A LITTLE MORE IN COMMON</p>
-        <h1>{t.match.titleBefore}<span className="highlight">{t.match.titleHighlight}</span>{t.match.titleAfter}</h1>
-        <p className="subtitle">{t.match.subtitle}</p>
-      </div>
-      <button className="outline" disabled={busy} onClick={onRefresh}>{t.match.refresh}</button>
-    </div>
+    <p className="subtitle">{t.match.subtitle}</p>
+    <button className="outline" disabled={busy} onClick={onRefresh}>{t.match.refresh}</button>
     {suggestions.length > 0 && <MatchOrbit people={suggestions} myName={myName} onOpen={onOpen}/>}
     {matches.length > 0 && <section className="match-section" aria-label={t.match.mutualTitle}>
       <h2>{t.match.mutualTitle}</h2>

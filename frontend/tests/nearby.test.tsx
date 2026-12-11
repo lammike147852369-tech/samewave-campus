@@ -22,6 +22,8 @@ beforeEach(() => {
     if (path === '/config') return {development: true, mail_mode: 'development', minimum_age: '18', verification_policy_configured: true, django_csrf: 'test'};
     if (path === '/me') return me;
     if (path === '/profiles') return {items: [], next_cursor: null};
+    if (path === '/matches/suggestions') return {items: []};  // Discover opens on For you first
+    if (path === '/matches') return {items: []};
     if (path === '/nearby') return state();
     if (path === '/nearby/presence' && method === 'POST') {if (tooSoon) throw new ApiError('请求太频繁，请稍后再试。', 429); if (outside) return {status: {enabled: false, expires_at: null}, items: [], outside_campus: true}; enabled = true; return state();}
     if (path === '/nearby/presence' && method === 'DELETE') {enabled = false; return state();}

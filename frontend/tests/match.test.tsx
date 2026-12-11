@@ -17,6 +17,7 @@ beforeEach(() => {
     if (path === '/me') return me;
     if (path === '/matches/suggestions') {if (!eligible) throw new ApiError('请先完成在校核验。', 403); return {items: suggestions, method: 'shared-interest-rules', ai: false};}
     if (path === '/matches') return {items: matches};
+    if (path === '/profiles') return {items: [], next_cursor: null};
     if (path === '/likes' && method === 'POST') {
       const id = (data as {target_id: string}).target_id; const target = suggestions.find(p => p.id === id)!;
       if (likesBack) {suggestions = suggestions.filter(p => p.id !== id); matches = [target];} else suggestions = suggestions.map(p => p.id === id ? {...p, liked: true} : p);
@@ -31,7 +32,7 @@ beforeEach(() => {
 async function openMatch() {
   const user = userEvent.setup(); render(<I18nProvider><CampusPage/></I18nProvider>);
   await screen.findByLabelText('昵称');
-  await user.click(screen.getByRole('button', {name: '兴趣匹配'}));
+  await user.click(screen.getByRole('button', {name: '发现同频'}));  // matching is Discover's first sub-tab
   await screen.findByText('为你推荐');
   return user;
 }
@@ -73,7 +74,7 @@ it('announces a mutual match and moves the person to the matches list without sh
 it('stays on the current page with the server reason when the student is not verified yet', async () => {
   eligible = false; const user = userEvent.setup(); render(<I18nProvider><CampusPage/></I18nProvider>);
   await screen.findByLabelText('昵称');
-  await user.click(screen.getByRole('button', {name: '兴趣匹配'}));
+  await user.click(screen.getByRole('button', {name: '发现同频'}));  // matching is Discover's first sub-tab
   expect(await screen.findByRole('alert')).toHaveTextContent('请先完成在校核验');
   expect(screen.getByLabelText('昵称')).toBeVisible();
 });
@@ -103,4 +104,19 @@ it('draws suggested classmates on an orbit, closer when they share more, and ope
   await user.click(amir);
   expect(await screen.findByRole('dialog', {name: '查看资料'})).toBeVisible();
   expect(request).toHaveBeenCalledWith('/profiles/a');
+});
+
+it('lives inside Discover as its first sub-tab, next to Everyone and Nearby (2026-12-11)', async () => {
+  const user = await openMatch();
+  expect(screen.queryByRole('button', {name: '兴趣匹配'})).toBeNull();  // no separate Match tab any more
+  const tabs = screen.getAllByRole('tab').map(tab => tab.textContent);
+  expect(tabs).toEqual(['同频推荐', '全部同学', '附近']);
+  expect(screen.getByRole('tab', {name: '同频推荐'})).toHaveAttribute('aria-selected', 'true');
+  await user.click(screen.getByRole('tab', {name: '全部同学'}));
+  expect(screen.getByLabelText('搜索已加载资料的昵称或兴趣')).toBeVisible();
+  expect(screen.queryByText('为你推荐')).toBeNull();
+  await user.click(screen.getByRole('tab', {name: '同频推荐'}));
+  await user.click(within(card('Amir')).getByRole('button', {name: '喜欢 ♡'}));
+  expect(await screen.findByText('已表示喜欢。对方也喜欢你时，才会互相看到。')).toBeVisible();
+  expect(screen.getByRole('tab', {name: '同频推荐'})).toHaveAttribute('aria-selected', 'true');  // a like keeps you where you are
 });

@@ -4,7 +4,7 @@ export const zh = {
   brandAria: '同频 Campus 首页',
   campusPill: '诺丁汉大学 · 马来西亚校区',
   navAria: '主要导航',
-  nav: {square: '校园广场', discover: '发现同频', match: '兴趣匹配', events: '一起出发', chat: '聊天', profile: '我的资料', login: '注册 / 登录'},
+  nav: {square: '校园广场', discover: '发现同频', events: '一起出发', chat: '聊天', profile: '我的资料', login: '注册 / 登录'},
   sidebarStrong: '不必成为所有人的同频。',
   sidebarNote: '从一个共同爱好、一杯咖啡，或一局桌游开始。',
   devLabel: '本机开发版 · 数据保存在本机服务',
@@ -96,7 +96,7 @@ export const zh = {
   discover: {
     titleBefore: '在校园里，遇见', titleHighlight: '同频。', titleAfter: '',
     subtitle: '同校园、资格有效且已发布的真实资料。当前没有 AI 排序。',
-    tabs: {all: '全部同学', nearby: '附近'},
+    tabs: {match: '同频推荐', all: '全部同学', nearby: '附近'},
     refresh: '刷新资料', search: '搜索已加载资料的昵称或兴趣', searchPlaceholder: '试试桌游、观鸟……',
     emptyTitle: '同频的相遇，需要一点时间。', emptyText: '暂时没有可展示的资料，先继续完善自己，稍后再来看看。',
     more: '加载更多',
@@ -119,7 +119,7 @@ export const zh = {
   chat: {
     listTitle: '聊天', subtitle: '只有互相喜欢的同学才会出现在这里。',
     you: '你：', sayHello: '打个招呼吧', unread: (n: number) => `${n} 条未读`,
-    emptyTitle: '还没有可以聊天的人。', emptyText: '在“兴趣匹配”里表示喜欢，对方也喜欢你后就能在这里聊天。',
+    emptyTitle: '还没有可以聊天的人。', emptyText: '在“发现同频 → 同频推荐”里表示喜欢，对方也喜欢你后就能在这里聊天。',
     with: (name: string) => `与 ${name} 的对话`, loading: '正在打开对话……', back: '返回聊天列表', profile: '查看资料',
     messages: '消息记录', first: '你们互相喜欢了。从共同的兴趣聊起吧。',
     inputLabel: '输入消息', placeholder: '说点什么……', send: '发送',
