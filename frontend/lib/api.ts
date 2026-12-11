@@ -2,7 +2,8 @@ export type Profile = {nickname?: string; age?: number | null; country?: string;
 export type PrivateProfile = {student_id?: string; whatsapp?: string; instagram?: string};
 export type Media = {id: string; kind: 'avatar' | 'photo'; status: string};
 export type Me = {user_information_exists: boolean; user: {id: string; email: string; campus: string}; profile: Profile; private: PrivateProfile; version: number; visibility: string; verification: {status: string; expires: number | null}; media: Media[]; csrf?: string};
-export type PublicProfile = Profile & {id: string; photos: string[]};
+/** `following` / `mutual` come with single profiles and the Everyone list (2026-12-11); a follow is private until mutual. */
+export type PublicProfile = Profile & {id: string; photos: string[]; following?: boolean; mutual?: boolean};
 export type Suggestion = PublicProfile & {shared_interests: string[]; rare_shared_interests?: string[]; liked?: boolean};
 export type EventBrief = {id: number; title: string; kind: string; place: string; starts_at: number};
 export type ChatMessage = {id: number; mine: boolean; body: string; created_at: number; invite?: boolean; event?: EventBrief | null};

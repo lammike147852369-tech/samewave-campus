@@ -45,30 +45,30 @@ it('shows why each person is suggested and says plainly that no AI is used', asy
   expect(within(card('Amir')).getByText('小众同频')).toBeVisible();
   expect(card('Amir').querySelector('.match-reason .tag.rare')).toHaveTextContent('观鸟');
   expect(within(card('Sofia')).getByText(/还没有相同的兴趣/)).toBeVisible();
-  expect(screen.queryByText('互相喜欢')).not.toBeInTheDocument();
-  expect(screen.getByText(/你的喜欢是私密的/)).toBeVisible();
+  expect(screen.queryByText('互相关注')).not.toBeInTheDocument();
+  expect(screen.getByText(/你的关注是私密的/)).toBeVisible();
 });
 it('sends a like, shows it as pending, and lets the student undo it', async () => {
   const user = await openMatch();
-  await user.click(within(card('Amir')).getByRole('button', {name: '喜欢 ♡'}));
-  expect(await screen.findByText(/对方也喜欢你时，才会互相看到/)).toBeVisible();
+  await user.click(within(card('Amir')).getByRole('button', {name: '关注 +'}));
+  expect(await screen.findByText(/对方也关注你时，你们就能私聊/)).toBeVisible();
   expect(request).toHaveBeenCalledWith('/likes', 'POST', {target_id: 'a'});
-  const undo = within(card('Amir')).getByRole('button', {name: /已喜欢/});
+  const undo = within(card('Amir')).getByRole('button', {name: /已关注/});
   expect(undo).toHaveAttribute('aria-pressed', 'true');
   await user.click(undo);
-  expect(await screen.findByText('已取消喜欢。')).toBeVisible();
+  expect(await screen.findByText('已取消关注。')).toBeVisible();
   expect(request).toHaveBeenCalledWith('/likes/a', 'DELETE', {});
-  expect(within(card('Amir')).getByRole('button', {name: '喜欢 ♡'})).toBeVisible();
+  expect(within(card('Amir')).getByRole('button', {name: '关注 +'})).toBeVisible();
 });
 it('announces a mutual match and moves the person to the matches list without sharing contacts', async () => {
   likesBack = true; const user = await openMatch();
-  await user.click(within(card('Amir')).getByRole('button', {name: '喜欢 ♡'}));
-  expect(await screen.findByText('你和 Amir 互相喜欢了！')).toBeVisible();
-  const mutual = screen.getByRole('region', {name: '互相喜欢'});
+  await user.click(within(card('Amir')).getByRole('button', {name: '关注 +'}));
+  expect(await screen.findByText('你和 Amir 互相关注了！现在可以私聊。')).toBeVisible();
+  const mutual = screen.getByRole('region', {name: '互相关注'});
   expect(within(mutual).getByRole('heading', {name: /Amir/})).toBeVisible();
   expect(within(mutual).getByText(/联系方式不会自动共享/)).toBeVisible();
   expect(within(mutual).getByRole('button', {name: '发消息'})).toBeVisible();
-  expect(within(mutual).queryByRole('button', {name: /喜欢/})).not.toBeInTheDocument();
+  expect(within(mutual).queryByRole('button', {name: /关注/})).not.toBeInTheDocument();
   expect(within(screen.getByRole('region', {name: '为你推荐'})).queryByText('Amir')).not.toBeInTheDocument();
 });
 it('stays on the current page with the server reason when the student is not verified yet', async () => {
@@ -116,7 +116,7 @@ it('lives inside Discover as its first sub-tab, next to Everyone and Nearby (202
   expect(screen.getByLabelText('搜索已加载资料的昵称或兴趣')).toBeVisible();
   expect(screen.queryByText('为你推荐')).toBeNull();
   await user.click(screen.getByRole('tab', {name: '同频推荐'}));
-  await user.click(within(card('Amir')).getByRole('button', {name: '喜欢 ♡'}));
-  expect(await screen.findByText('已表示喜欢。对方也喜欢你时，才会互相看到。')).toBeVisible();
+  await user.click(within(card('Amir')).getByRole('button', {name: '关注 +'}));
+  expect(await screen.findByText('已关注。对方也关注你时，你们就能私聊。')).toBeVisible();
   expect(screen.getByRole('tab', {name: '同频推荐'})).toHaveAttribute('aria-selected', 'true');  // a like keeps you where you are
 });

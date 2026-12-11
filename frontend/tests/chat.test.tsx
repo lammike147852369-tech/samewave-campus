@@ -105,7 +105,7 @@ it('returns to the list with an explanation when the match has ended', async () 
   expect(await screen.findByRole('alert')).toHaveTextContent('这段对话已结束');
   expect(screen.queryByRole('log')).not.toBeInTheDocument();
   expect(await screen.findByText('还没有可以聊天的人。')).toBeVisible();
-  expect(screen.getByText(/在“发现同频 → 同频推荐”里表示喜欢/)).toBeVisible();  // points to where Match lives now
+  expect(screen.getByText(/在资料卡、广场或“发现同频”里关注同学/)).toBeVisible();  // points to every place you can follow from
 });
 it('opens the chat straight from a mutual match, in English too', async () => {
   const user = userEvent.setup(); render(<I18nProvider><CampusPage/></I18nProvider>);

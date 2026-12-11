@@ -8,10 +8,11 @@ type Props = {
   modal: Modal; busy: boolean; busyRef: RefObject<boolean>;
   onClose: () => void; onReportForm: (person: PublicProfile) => void;
   onDelete: () => void; onBlock: (person: PublicProfile) => void;
+  onFollow?: (person: PublicProfile, follow: boolean) => void; onMessage?: (person: PublicProfile) => void;
   onReport: (person: PublicProfile, category: FormDataEntryValue | null, details: FormDataEntryValue | null) => void;
 };
 /** Dialogs for viewing, blocking, reporting and account deletion, with keyboard focus kept inside. */
-export function ModalLayer({modal, busy, busyRef, onClose, onReportForm, onDelete, onBlock, onReport}: Props) {
+export function ModalLayer({modal, busy, busyRef, onClose, onReportForm, onDelete, onBlock, onReport, onFollow, onMessage}: Props) {
   const {t} = useI18n();
   const dialogRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -43,6 +44,11 @@ export function ModalLayer({modal, busy, busyRef, onClose, onReportForm, onDelet
         <button className="danger" disabled={busy} onClick={onDelete}>{t.modal.deleteConfirm}</button>
       </> : modal.kind === 'profile' ? <>
         <ProfileCard profile={modal.person}/>
+        {onFollow && <div className="button-row">
+          <button className={modal.person.following ? 'outline' : 'primary'} disabled={busy} aria-pressed={!!modal.person.following}
+            onClick={() => onFollow(modal.person, !modal.person.following)}>{modal.person.following ? t.match.liked : t.match.like}</button>
+          {modal.person.mutual && onMessage && <button className="primary" disabled={busy} onClick={() => onMessage(modal.person)}>{t.chat.message}</button>}
+        </div>}
         <div className="button-row">
           <button className="danger" disabled={busy} onClick={() => onBlock(modal.person)}>{t.modal.block}</button>
           <button className="outline" onClick={() => onReportForm(modal.person)}>{t.modal.report}</button>

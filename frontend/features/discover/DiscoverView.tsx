@@ -9,7 +9,7 @@ import {ProfileCard} from '../../components/ProfileCard';
 export type DiscoverTab = 'match' | 'all' | 'nearby';
 type Props = {
   ctx: AppCtx; people: PublicProfile[]; hasMore: boolean; busy: boolean; onRefresh: () => void; onMore: () => void; onOpen: (person: PublicProfile) => void;
-  suggestions: Suggestion[]; matches: Suggestion[]; onMatchRefresh: () => void; onLike: (person: Suggestion, like: boolean) => void; onMessage: (person: Suggestion) => void;
+  suggestions: Suggestion[]; matches: Suggestion[]; onMatchRefresh: () => void; onLike: (person: PublicProfile, like: boolean) => void; onMessage: (person: PublicProfile) => void;
   tab: DiscoverTab; onTab: (tab: DiscoverTab) => void;
 };
 /** Discover = For you (interest matching, likes, mutual matches) + Everyone (search) + Nearby, one tab since 2026-12-11. */
@@ -34,7 +34,10 @@ export function DiscoverView({ctx, people, hasMore, busy, onRefresh, onMore, onO
     <label className="field search-field"><span>{t.discover.search}</span>
       <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t.discover.searchPlaceholder}/>
     </label>
-    <div className="people-grid">{shown.map(p => <ProfileCard profile={p} key={p.id} onOpen={() => onOpen(p)}/>)}</div>
+    <div className="people-grid">{shown.map(p => <ProfileCard profile={p} key={p.id} onOpen={() => onOpen(p)} footer={<>
+      <button className={p.following ? 'outline' : 'primary'} disabled={busy} aria-pressed={!!p.following} onClick={() => onLike(p, !p.following)}>{p.following ? t.match.liked : t.match.like}</button>
+      {p.mutual && <button className="primary" disabled={busy} onClick={() => onMessage(p)}>{t.chat.message}</button>}
+    </>}/>)}</div>
     {!people.length && <section className="empty-state"><span>∿</span><h2>{t.discover.emptyTitle}</h2><p>{t.discover.emptyText}</p></section>}
     {hasMore && <button className="outline" disabled={busy} onClick={onMore}>{t.discover.more}</button>}
     </>}

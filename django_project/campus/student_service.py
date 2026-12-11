@@ -101,6 +101,14 @@ class DjangoCampus(Campus):
             if method != 'GET':
                 actor = self.session(db, token, csrf, True)['user_id']
             result = super().dispatch(method, path, payload, token, csrf, ip)
+            if method == 'GET' and (path == '/profiles' or path.startswith('/profiles/')):
+                # Each profile says whether the viewer follows it (2026-12-11), so a follow
+                # button can be shown wherever a profile appears.
+                viewer = self.session(db, token, csrf, False)['user_id']
+                people = result.get('items', []) if path == '/profiles' else [result]
+                state = matching.follow_state(viewer, [person.get('id') for person in people])
+                for person in people:
+                    person.update(state.get(person.get('id'), {'following': False, 'mutual': False}))
             if actor and method == 'POST' and path == '/blocks':
                 matching.forget_pair(actor, payload['target_id'])
                 chat.unshare_pair(actor, payload['target_id'])
